@@ -36,7 +36,7 @@ export function Logo({ className, withWordmark = true }: { className?: string; w
           <span className="font-display text-xl font-semibold uppercase tracking-display text-foreground">
             Fadiva
           </span>
-          <span className="mt-0.5 text-[0.6rem] uppercase tracking-[0.28em] text-muted">
+          <span className="mt-0.5 hidden whitespace-nowrap text-[0.6rem] uppercase tracking-[0.28em] text-muted sm:block">
             Supermarket &amp; Café
           </span>
         </span>
