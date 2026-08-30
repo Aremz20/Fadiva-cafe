@@ -70,6 +70,6 @@ export async function inviteStaff(_prev: InviteState, formData: FormData): Promi
   // Email delivery of the invite link lands with the notification provider work.
   return {
     ok: true,
-    link: `${process.env.NEXT_PUBLIC_APP_URL}/register?invite=${token}`,
+    link: `${process.env.NEXT_PUBLIC_APP_URL}/join?token=${token}`,
   };
 }

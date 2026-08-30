@@ -26,7 +26,7 @@ export default async function ReportsPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <div className="rounded-lg border border-border bg-surface p-4">
           <h2 className="mb-2 text-lg">By section (30 days)</h2>
           <Table>

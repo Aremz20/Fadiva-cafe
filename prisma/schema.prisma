@@ -514,6 +514,16 @@ model Settings {
   updatedAt DateTime @updatedAt
 }
 
+// Customers check out as guests (no account), so "customer" notes are keyed by
+// the email used at checkout rather than a User row.
+model CustomerNote {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  note      String
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
 model AuditLog {
   id       String   @id @default(cuid())
   actorId  String?

@@ -1,51 +1,29 @@
 import Link from 'next/link';
+import { format } from 'date-fns';
 import { PageHeader, Table, Td, Th } from '@/components/admin/ui';
 import { requireStaff } from '@/lib/auth-helpers';
 import { formatNaira } from '@/lib/money';
-import { prisma } from '@/lib/prisma';
-import { PAID_STATUSES } from '@/server/admin/dashboard';
+import { listCustomers } from '@/server/admin/customers';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   await requireStaff();
   const { q } = await searchParams;
-
-  const customers = await prisma.user.findMany({
-    where: {
-      role: 'CUSTOMER',
-      ...(q
-        ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }] }
-        : {}),
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 100,
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      createdAt: true,
-      _count: { select: { orders: true } },
-    },
-  });
-
-  const spendByUser = await prisma.order.groupBy({
-    by: ['userId'],
-    where: { userId: { in: customers.map((c) => c.id) }, status: { in: PAID_STATUSES } },
-    _sum: { totalKobo: true },
-  });
-  const spend = new Map(spendByUser.map((s) => [s.userId, s._sum.totalKobo ?? 0]));
+  const customers = await listCustomers(q);
 
   return (
     <div>
-      <PageHeader title="Customers" description={`${customers.length} shown`} />
+      <PageHeader
+        title="Customers"
+        description={`${customers.length} shown — grouped by the email used at checkout (guest orders)`}
+      />
       <form className="mb-4">
         <input
           name="q"
           defaultValue={q ?? ''}
-          placeholder="Search name or email"
-          className="h-9 w-64 rounded-md border border-border bg-surface px-2 text-sm"
+          placeholder="Search name, email or phone"
+          className="h-9 w-72 rounded-md border border-border bg-surface px-2 text-sm"
         />
       </form>
       <Table>
@@ -56,22 +34,29 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             <Th>Phone</Th>
             <Th className="text-right">Orders</Th>
             <Th className="text-right">Lifetime spend</Th>
+            <Th>Last order</Th>
           </tr>
         </thead>
         <tbody>
           {customers.map((c) => (
-            <tr key={c.id}>
+            <tr key={c.email}>
               <Td>
-                <Link href={`/admin/customers/${c.id}`} className="font-medium hover:text-accent">
-                  {c.name ?? '—'}
+                <Link href={`/admin/customers/${encodeURIComponent(c.email)}`} className="font-medium hover:text-accent">
+                  {c.name}
                 </Link>
               </Td>
               <Td className="text-muted">{c.email}</Td>
               <Td className="text-muted">{c.phone ?? '—'}</Td>
-              <Td className="text-right tabular-nums">{c._count.orders}</Td>
-              <Td className="text-right tabular-nums">{formatNaira(spend.get(c.id) ?? 0)}</Td>
+              <Td className="text-right tabular-nums">{c.orderCount}</Td>
+              <Td className="text-right tabular-nums">{formatNaira(c.lifetimeSpendKobo)}</Td>
+              <Td className="text-muted">{format(c.lastOrderAt, 'd MMM yyyy')}</Td>
             </tr>
           ))}
+          {customers.length === 0 && (
+            <tr>
+              <Td className="text-muted">No orders yet.</Td>
+            </tr>
+          )}
         </tbody>
       </Table>
     </div>
