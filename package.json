@@ -16,6 +16,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
+    "smoke:payment": "node --conditions=react-server --import tsx scripts/smoke-payment.ts",
     "format": "prettier --write ."
   },
   "prisma": {

@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { OrderSummaryCard } from '@/components/checkout/order-summary-card';
+import { PaymentMethodPicker } from '@/components/checkout/payment-method-picker';
 import { Card } from '@/components/ui/primitives';
 import { getOrderByNumber } from '@/server/order-view';
+import { configuredProviders, paymentsAreMocked } from '@/server/payments/registry';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Payment' };
@@ -20,6 +21,8 @@ export default async function PaymentPage({
     redirect(`/checkout/confirmation/${orderNumber}`);
   }
 
+  const available = configuredProviders();
+
   return (
     <div className="container-page py-10">
       <h1 className="text-3xl">Pay for your order</h1>
@@ -30,25 +33,26 @@ export default async function PaymentPage({
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
         <Card className="p-6">
           <h2 className="text-xl">Choose a payment method</h2>
-          {/* Step 5–6 wire these to the PaymentProvider abstraction. */}
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-card border border-border p-4 opacity-60">
-              <span className="font-medium">OPay</span>
-              <p className="mt-1 text-xs text-muted">Card, bank transfer, OPay wallet</p>
-            </div>
-            <div className="rounded-card border border-border p-4 opacity-60">
-              <span className="font-medium">Moniepoint</span>
-              <p className="mt-1 text-xs text-muted">Card, bank transfer, USSD</p>
-            </div>
-          </div>
-          <p className="mt-4 rounded-card border border-border bg-surface-2 p-3 text-sm text-muted">
-            Payment processing (OPay &amp; Moniepoint, sandbox first) is wired up in the next build
-            step. Your order is saved as <strong>awaiting payment</strong> and will appear in the
-            admin dashboard.
+          <p className="mt-1 text-sm text-muted">
+            You&apos;ll complete payment on the provider&apos;s secure page, then return here.
           </p>
-          <Link href="/" className="mt-4 inline-block text-sm text-accent hover:underline">
-            Continue shopping
-          </Link>
+          <div className="mt-5">
+            {available.length === 0 ? (
+              <p className="rounded-card border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+                No payment provider is configured. Add OPay / Monnify credentials to <code>.env</code>{' '}
+                or set <code>PAYMENTS_MOCK=1</code> for local testing.
+              </p>
+            ) : (
+              <PaymentMethodPicker
+                orderNumber={order.orderNumber}
+                available={available}
+                mocked={paymentsAreMocked}
+              />
+            )}
+          </div>
+          <p className="mt-4 text-xs text-muted">
+            Prices are subject to change. A flat packaging fee applies to food orders.
+          </p>
         </Card>
 
         <OrderSummaryCard order={order} />

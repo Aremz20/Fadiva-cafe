@@ -238,24 +238,35 @@ export async function ingestWebhook(
   const provider = getPaymentProvider(providerKind);
   const parsed = await provider.handleWebhook(input);
 
-  // Persist the raw event for audit regardless of validity.
+  // Persist the raw event for audit regardless of validity. The unique
+  // [provider, eventId] index is the idempotency guard; check first to avoid a
+  // noisy constraint-violation log on the (expected) duplicate deliveries.
   const payloadHash = sha256Hex(input.rawBody);
   let firstDelivery = true;
-  try {
-    await prisma.paymentWebhookEvent.create({
-      data: {
-        provider: providerKind,
-        eventId: parsed.eventId,
-        payloadHash,
-        signatureValid: parsed.signatureValid,
-        rawPayload: parsed.raw as Prisma.InputJsonValue,
-      },
-    });
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      firstDelivery = false; // already seen this event
-    } else {
-      throw err;
+  const existing = await prisma.paymentWebhookEvent.findUnique({
+    where: { provider_eventId: { provider: providerKind, eventId: parsed.eventId } },
+    select: { id: true },
+  });
+  if (existing) {
+    firstDelivery = false;
+  } else {
+    try {
+      await prisma.paymentWebhookEvent.create({
+        data: {
+          provider: providerKind,
+          eventId: parsed.eventId,
+          payloadHash,
+          signatureValid: parsed.signatureValid,
+          rawPayload: parsed.raw as Prisma.InputJsonValue,
+        },
+      });
+    } catch (err) {
+      // Lost the race with a concurrent delivery — treat as duplicate.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        firstDelivery = false;
+      } else {
+        throw err;
+      }
     }
   }
 

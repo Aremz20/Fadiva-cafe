@@ -35,6 +35,13 @@ const schema = z.object({
   TERMII_SENDER_ID: z.string().optional().default('Fadiva'),
 
   PAYMENT_ENV: z.enum(['sandbox', 'live']).default('sandbox'),
+  // Local-only: replace the real provider HTTP with a simulated hosted checkout
+  // so the full initiate → webhook → verify → order pipeline can be exercised
+  // without OPay/Monnify sandbox credentials. MUST be unset in production.
+  PAYMENTS_MOCK: z
+    .enum(['0', '1'])
+    .default('0')
+    .transform((v) => v === '1'),
 
   OPAY_BASE_URL_SANDBOX: z.string().url().default('https://sandboxapi.opaycheckout.com'),
   OPAY_BASE_URL_LIVE: z.string().url().default('https://liveapi.opaycheckout.com'),
@@ -64,6 +71,7 @@ if (!parsed.success) {
 export const env = parsed.data;
 
 export const isLivePayments = env.PAYMENT_ENV === 'live';
+export const paymentsMockEnabled = env.PAYMENTS_MOCK && !isLivePayments;
 
 /** Resolve the active base URL for a payment provider given PAYMENT_ENV. */
 export function opayBaseUrl(): string {

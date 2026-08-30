@@ -1,20 +1,28 @@
 import 'server-only';
+import { paymentsMockEnabled } from '@/env';
+import { MockPaymentProvider } from './mock';
 import { MonnifyProvider } from './monnify';
 import { OpayProvider } from './opay';
 import type { PaymentProvider, PaymentProviderKind } from './types';
 
-const providers: Record<PaymentProviderKind, PaymentProvider> = {
+const real: Record<PaymentProviderKind, PaymentProvider> = {
   OPAY: new OpayProvider(),
   MONNIFY: new MonnifyProvider(),
 };
 
+const mock: Record<PaymentProviderKind, PaymentProvider> = {
+  OPAY: new MockPaymentProvider('OPAY'),
+  MONNIFY: new MockPaymentProvider('MONNIFY'),
+};
+
 export function getPaymentProvider(kind: PaymentProviderKind): PaymentProvider {
-  return providers[kind];
+  return paymentsMockEnabled ? mock[kind] : real[kind];
 }
 
-/** Providers whose credentials are fully present for the active PAYMENT_ENV. */
+/** Providers usable right now: mock exposes both; otherwise creds must be present. */
 export function configuredProviders(): PaymentProviderKind[] {
-  return (Object.keys(providers) as PaymentProviderKind[]).filter((k) =>
-    providers[k].isConfigured(),
-  );
+  if (paymentsMockEnabled) return ['OPAY', 'MONNIFY'];
+  return (Object.keys(real) as PaymentProviderKind[]).filter((k) => real[k].isConfigured());
 }
+
+export const paymentsAreMocked = paymentsMockEnabled;
