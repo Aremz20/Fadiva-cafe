@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   description:
     'Fadiva brings a supermarket, café and restaurant under one roof. Shop groceries, order fresh café items and full meals for delivery or pickup.',
   openGraph: { title: 'Fadiva', type: 'website', locale: 'en_NG' },
+  icons: { icon: '/icon.svg', apple: '/icon.svg' },
 };
 
 export const viewport: Viewport = {

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
-import { ProductArt } from '@/components/brand/product-art';
+import { ProductImage } from '@/components/brand/product-art';
 import { ProductDetailForm } from '@/components/catalog/product-detail-form';
 import { Badge } from '@/components/ui/primitives';
 import { isSectionSlug, SECTION_META, type SectionSlug } from '@/lib/sections';
@@ -49,7 +49,14 @@ export default async function ProductPage({ params }: PageProps) {
 
       <div className="mt-8 grid gap-10 lg:grid-cols-2">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <ProductArt name={product.name} section={sectionSlug} />
+          <ProductImage
+            name={product.name}
+            section={sectionSlug}
+            category={product.category.name}
+            imageUrl={product.imageUrl}
+            sizes="(min-width: 1024px) 45vw, 100vw"
+            priority
+          />
         </div>
 
         <div>

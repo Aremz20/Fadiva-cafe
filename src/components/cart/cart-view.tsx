@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ProductArt } from '@/components/brand/product-art';
+import { ProductImage } from '@/components/brand/product-art';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { buttonClass } from '@/components/ui/button';
 import { Card } from '@/components/ui/primitives';
@@ -58,7 +58,12 @@ export function CartView() {
                 .map((line) => (
                   <Card key={line.key} className="flex gap-4 p-3">
                     <Link href={`/${line.section}/${line.slug}`} className="w-20 shrink-0">
-                      <ProductArt name={line.name} section={line.section} />
+                      <ProductImage
+                        name={line.name}
+                        section={line.section}
+                        imageUrl={line.imageUrl}
+                        sizes="80px"
+                      />
                     </Link>
                     <div className="flex flex-1 flex-col">
                       <div className="flex justify-between gap-2">

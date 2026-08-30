@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ProductArt } from '@/components/brand/product-art';
+import { ProductImage } from '@/components/brand/product-art';
 import { Badge, Card, Price } from '@/components/ui/primitives';
 import type { SectionSlug } from '@/lib/sections';
 import { QuickAddButton } from './quick-add-button';
@@ -10,6 +10,7 @@ export interface ProductCardData {
   slug: string;
   description: string | null;
   imageUrl: string | null;
+  categoryName?: string;
   priceKobo: number;
   packSize: string | null;
   hasOptions: boolean;
@@ -25,7 +26,13 @@ export function ProductCard({ section, product }: { section: SectionSlug; produc
     <Card className="flex flex-col overflow-hidden">
       <Link href={href} className="block">
         <div className="relative">
-          <ProductArt name={product.name} section={section} className="rounded-none" />
+          <ProductImage
+            name={product.name}
+            section={section}
+            category={product.categoryName}
+            imageUrl={product.imageUrl}
+            className="rounded-none"
+          />
           {soldOut && (
             <span className="absolute inset-0 flex items-center justify-center bg-charcoal-950/60 text-sm font-semibold uppercase tracking-wide text-foreground">
               Sold out

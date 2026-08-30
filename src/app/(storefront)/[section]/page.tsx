@@ -64,6 +64,7 @@ export default async function SectionPage({ params, searchParams }: PageProps) {
                     slug: p.slug,
                     description: p.description,
                     imageUrl: p.imageUrl,
+                    categoryName: p.category.name,
                     priceKobo: p.priceKobo,
                     packSize: p.packSize,
                     hasOptions: p._count.options > 0,

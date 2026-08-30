@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { ProductArt } from '@/components/brand/product-art';
+import { CafeBackdrop } from '@/components/brand/cafe-backdrop';
+import { ProductArt, ProductImage } from '@/components/brand/product-art';
 import { buttonClass } from '@/components/ui/button';
 import { Card, Price } from '@/components/ui/primitives';
-import { getFeaturedProducts } from '@/server/catalog';
-import { sectionSlug } from '@/server/catalog';
+import { getFeaturedProducts, sectionSlug } from '@/server/catalog';
 import { SECTION_META, SECTION_SLUGS } from '@/lib/sections';
 
 export const dynamic = 'force-dynamic';
@@ -14,15 +14,16 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* Hero */}
+      {/* Hero — live café backdrop */}
       <section className="relative overflow-hidden border-b border-border/60">
-        <div className="container-page grid gap-10 py-20 lg:grid-cols-2 lg:items-center lg:py-28">
+        <CafeBackdrop />
+        <div className="container-page relative grid gap-10 py-20 lg:grid-cols-2 lg:items-center lg:py-28">
           <div className="animate-fade-in">
             <p className="eyebrow">Supermarket · Café · Restaurant</p>
             <h1 className="mt-4 text-4xl leading-tight sm:text-5xl lg:text-6xl">
               One brand.<br />Three ways to be fed.
             </h1>
-            <p className="mt-6 max-w-md text-base text-muted">
+            <p className="mt-6 max-w-md text-base text-foreground/70">
               Fill your trolley, grab a fresh juice and parfait, or sit down to a full
               breakfast — order it all in a single cart, for delivery or pickup.
             </p>
@@ -35,7 +36,7 @@ export default async function HomePage() {
               </Link>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="hidden grid-cols-3 gap-3 lg:grid">
             {SECTION_SLUGS.map((slug) => (
               <ProductArt key={slug} name={SECTION_META[slug].label} section={slug} />
             ))}
@@ -86,7 +87,12 @@ export default async function HomePage() {
               const slug = sectionSlug(p.section);
               return (
                 <Link key={p.id} href={`/${slug}/${p.slug}`} className="group">
-                  <ProductArt name={p.name} section={slug} />
+                  <ProductImage
+                    name={p.name}
+                    section={slug}
+                    imageUrl={p.imageUrl}
+                    sizes="(min-width: 1024px) 16vw, (min-width: 640px) 33vw, 50vw"
+                  />
                   <p className="mt-2 text-sm font-medium group-hover:text-accent">{p.name}</p>
                   <Price kobo={p.priceKobo} className="text-sm text-muted" />
                 </Link>
