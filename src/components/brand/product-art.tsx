@@ -181,25 +181,28 @@ const GLYPHS: Record<GlyphKey, React.ReactNode> = {
   ),
 };
 
+// Order matters — first match wins. Beverages and prepared dishes are matched
+// before generic produce so "Fresh Orange Juice" → glass (not the "Fruit Juice"
+// category triggering produce), "Chicken Pie" → pastry, "Banana Bread" → bread.
 const KEYWORDS: [RegExp, GlyphKey][] = [
-  [/\b(rice|jollof|fried rice|stew)\b/, 'ricePlate'],
-  [/(5\s?kg|rice bag|long grain)/, 'riceBag'],
-  [/\b(jollof|fried rice|rice & stew|rice and stew)\b/, 'ricePlate'],
+  [/(toilet roll|tissue|paper towel|serviette|kitchen towel)/, 'paperRoll'],
+  [/(5\s?kg|10\s?kg|25\s?kg|long grain|parboiled|basmati|bag of rice|rice bag|\bgari\b|\bbeans\b|\bflour\b|semovita)/, 'riceBag'],
+  [/(spaghetti|pasta|noodle|macaroni|indomie|vermicelli)/, 'pasta'],
   [/(parfait|yogh?urt|granola)/, 'parfait'],
-  [/(juice|smoothie|orange|watermelon|zobo)/, 'juice'],
-  [/\b(tea|coffee|latte|cappuccino|chocolate drink|hot)\b/, 'hotdrink'],
-  [/(chicken|turkey|wing|drumstick|gizzard)/, 'chicken'],
-  [/(fish|titus|croaker|tilapia|catfish)/, 'fish'],
-  [/(full english|american breakfast|breakfast set|continental)/, 'breakfastPlate'],
+  [/(juice|smoothie|\borange\b|watermelon|zobo|pineapple|\bmango\b|lemonade)/, 'juice'],
+  [/\b(tea|coffee|latte|cappuccino|espresso|hot chocolate|cocoa)\b/, 'hotdrink'],
+  [/(\bpie\b|samosa|\bpuff\b|spring roll|\bsnack\b|doughnut|donut|pastry|sausage roll|chin chin|scotch egg)/, 'pastry'],
+  [/(chicken|turkey|\bwing\b|drumstick|gizzard|\bbeef\b|goat meat|\bponmo\b|liver|suya)/, 'chicken'],
+  [/(fish|titus|croaker|tilapia|catfish|mackerel|\bshrimp\b|\bprawn\b)/, 'fish'],
+  [/(full english|american breakfast|breakfast set|continental|pancake)/, 'breakfastPlate'],
   [/\byam\b/, 'yam'],
-  [/(bread|toast|bun|loaf)/, 'bread'],
-  [/(pie|samosa|roll|puff|spring roll|snack|doughnut|donut|pastry)/, 'pastry'],
-  [/(spaghetti|pasta|noodle|macaroni|indomie)/, 'pasta'],
-  [/(oil|detergent|soap|shampoo|lotion|sauce|ketchup|mayonnaise|syrup)/, 'bottle'],
-  [/(water|drink|soda|malt|crate|beverage)/, 'water'],
-  [/(plantain|banana|dodo)/, 'plantain'],
-  [/(tomato|pepper|onion|vegetable|produce|fruit|salad)/, 'tomato'],
-  [/(toilet roll|tissue|paper towel|serviette)/, 'paperRoll'],
+  [/(bread|toast|\bbun\b|\bloaf\b|croissant|agege)/, 'bread'],
+  [/(plantain|\bbanana\b|dodo)/, 'plantain'],
+  [/\b(jollof|fried rice|rice and stew|rice & stew|white rice|coconut rice|ofada|rice)\b/, 'ricePlate'],
+  [/(bottled water|sachet water|table water|\bwater\b|\bcrate\b)/, 'water'],
+  [/(\boil\b|detergent|\bsoap\b|bleach|shampoo|lotion|ketchup|mayonnaise|\bmilk\b|custard|\bmilo\b)/, 'bottle'],
+  [/(tomato|\bpepper\b|onion|vegetable|produce|salad|carrot|cucumber|\bugu\b|spinach)/, 'tomato'],
+  [/(soft drink|\bsoda\b|\bmalt\b|beverage)/, 'water'],
 ];
 
 const SECTION_FALLBACK: Record<SectionSlug, GlyphKey> = {
