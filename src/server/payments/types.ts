@@ -82,7 +82,7 @@ export class PaymentProviderError extends Error {
   constructor(
     public readonly provider: PaymentProviderKind,
     message: string,
-    public readonly cause?: unknown,
+    public override readonly cause?: unknown,
   ) {
     super(`[${provider}] ${message}`);
     this.name = 'PaymentProviderError';
