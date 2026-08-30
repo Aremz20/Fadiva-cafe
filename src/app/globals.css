@@ -53,9 +53,17 @@
     text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, h4 {
+  /* Section/hero headings get the full small-caps letterspaced treatment. */
+  h1, h2 {
     @apply font-display tracking-display uppercase;
     font-weight: 600;
+  }
+
+  /* Card/sub headings stay serif but readable — no caps, tighter tracking. */
+  h3, h4 {
+    @apply font-display;
+    font-weight: 600;
+    letter-spacing: 0.01em;
   }
 
   ::selection {
