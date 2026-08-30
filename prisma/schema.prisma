@@ -1,0 +1,529 @@
+// Fadiva — data model
+// PostgreSQL + Prisma. All monetary fields are INTEGER KOBO (₦1 = 100 kobo);
+// see src/lib/money.ts. Migrations are tracked from day one (prisma/migrations).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum Section {
+  SUPERMARKET
+  CAFE
+  RESTAURANT
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum UnitType {
+  UNIT
+  PACK
+  BUNDLE
+  CRATE
+  KG
+  G
+  L
+  ML
+}
+
+enum FulfillmentType {
+  DELIVERY
+  PICKUP
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  RECEIVED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  READY_FOR_PICKUP
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentProviderKind {
+  OPAY
+  MONNIFY
+}
+
+enum PaymentEnv {
+  SANDBOX
+  LIVE
+}
+
+enum PaymentStatus {
+  INITIATED
+  PENDING
+  PAID
+  FAILED
+  ABANDONED
+  REFUND_REQUESTED
+  REFUNDED
+  VOIDED
+}
+
+enum InventoryReason {
+  RESTOCK
+  SALE
+  ADJUSTMENT
+  DAMAGE
+  RETURN
+  RECOUNT
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Auth (NextAuth / Auth.js v5 — Prisma adapter shape) + customer profile
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String? // null for OAuth-only accounts
+
+  role Role @default(CUSTOMER)
+  // For STAFF: which sections they may manage. Empty = none. ADMIN ignores this.
+  sectionScopes Section[] @default([])
+
+  phone String?
+  // Free-text admin notes about this customer.
+  adminNotes String?
+
+  accounts      Account[]
+  sessions      Session[]
+  orders        Order[]
+  addresses     Address[]
+  inventoryLogs InventoryLog[] @relation("InventoryActor")
+  statusEvents  OrderStatusEvent[] @relation("StatusActor")
+  auditLogs     AuditLog[]     @relation("AuditActor")
+  invitesSent   StaffInvite[]  @relation("InviteAuthor")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model StaffInvite {
+  id            String   @id @default(cuid())
+  email         String
+  role          Role     @default(STAFF)
+  sectionScopes Section[] @default([])
+  token         String   @unique
+  invitedById   String?
+  invitedBy     User?    @relation("InviteAuthor", fields: [invitedById], references: [id], onDelete: SetNull)
+  acceptedAt    DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([email])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Catalog — one Product model serves all three sections; section-specific
+// fields are nullable and only meaningful for that section.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Category {
+  id          String   @id @default(cuid())
+  section     Section
+  name        String
+  slug        String
+  description String?
+  imageUrl    String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([section, slug])
+  @@index([section, isActive])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  section     Section
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+
+  name        String
+  slug        String
+  description String?
+  imageUrl    String?
+  priceKobo   Int
+  isAvailable Boolean  @default(true)
+  isFeatured  Boolean  @default(false)
+  sortOrder   Int      @default(0)
+
+  // ---- Supermarket-specific ----
+  sku               String?  @unique
+  barcode           String?
+  unitType          UnitType?
+  packSize          String? // e.g. "500g", "12 x 33cl"
+  trackInventory    Boolean  @default(false)
+  stockOnHand       Int      @default(0)
+  lowStockThreshold Int      @default(0)
+
+  options       ProductOption[]
+  orderItems    OrderItem[]
+  inventoryLogs InventoryLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([section, slug])
+  @@index([section, categoryId])
+  @@index([section, isAvailable])
+}
+
+model ProductOption {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  name      String // e.g. "Sauce", "Sweetness", "Size"
+  required  Boolean @default(false)
+  minSelect Int     @default(0)
+  maxSelect Int     @default(1)
+  sortOrder Int     @default(0)
+
+  values ProductOptionValue[]
+}
+
+model ProductOptionValue {
+  id       String        @id @default(cuid())
+  optionId String
+  option   ProductOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  label         String
+  priceDeltaKobo Int     @default(0)
+  isDefault     Boolean  @default(false)
+  isAvailable   Boolean  @default(true)
+  sortOrder     Int      @default(0)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Orders
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Order {
+  id          String  @id @default(cuid())
+  orderNumber String  @unique // e.g. FDV-20260830-0007
+
+  userId     String?
+  user       User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestEmail String?
+  guestPhone String?
+  customerName String
+
+  fulfillmentType FulfillmentType
+  status          OrderStatus     @default(PENDING_PAYMENT)
+
+  // Delivery snapshot (kept even if the source Address is later edited/deleted)
+  deliveryAddressId String?
+  deliveryAddress   Address? @relation(fields: [deliveryAddressId], references: [id], onDelete: SetNull)
+  deliveryLine1     String?
+  deliveryLine2     String?
+  deliveryCity      String?
+  deliveryArea      String?
+  deliveryLandmark  String?
+  deliveryPhone     String?
+
+  // Pickup
+  pickupLocationId String?
+  pickupLocation   PickupLocation? @relation(fields: [pickupLocationId], references: [id], onDelete: SetNull)
+  pickupSlot       DateTime?
+
+  // Money (all kobo) — see src/lib/order-total.ts
+  subtotalKobo     Int
+  packagingFeeKobo Int @default(0)
+  deliveryFeeKobo  Int @default(0)
+  discountKobo     Int @default(0)
+  totalKobo        Int
+  containsFood     Boolean @default(false)
+  // { "SUPERMARKET": 120000, "CAFE": 0, "RESTAURANT": 550000 } — for reporting
+  sectionSubtotals Json
+
+  customerNote String?
+
+  paymentMethod PaymentProviderKind?
+  paidAt        DateTime?
+
+  items        OrderItem[]
+  transactions PaymentTransaction[]
+  statusEvents OrderStatusEvent[]
+  inventoryLogs InventoryLog[]
+
+  placedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([fulfillmentType])
+  @@index([paymentMethod])
+  @@index([placedAt])
+  @@index([userId])
+}
+
+model OrderItem {
+  id      String  @id @default(cuid())
+  orderId String
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  section   Section
+
+  nameSnapshot   String
+  unitPriceKobo  Int
+  quantity       Int
+  optionsTotalKobo Int  @default(0) // per unit
+  lineTotalKobo  Int
+  // [{ optionName, valueLabel, priceDeltaKobo }]
+  selectedOptions Json @default("[]")
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderStatusEvent {
+  id      String      @id @default(cuid())
+  orderId String
+  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status  OrderStatus
+  note    String?
+  actorId String?
+  actor   User?       @relation("StatusActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+
+  @@index([orderId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Payments — PaymentTransaction is the audit/reconciliation ledger, deliberately
+// separate from Order. PaymentWebhookEvent gives us idempotency.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model PaymentTransaction {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  provider    PaymentProviderKind
+  environment PaymentEnv
+  status      PaymentStatus @default(INITIATED)
+
+  // Our reference, sent to the provider (unique per provider).
+  providerReference   String
+  // The provider's own transaction id, learned from init/verify/webhook.
+  providerTransactionId String?
+
+  amountKobo     Int // what we asked the customer to pay
+  amountPaidKobo Int? // what the provider says was paid
+  currency       String @default("NGN")
+
+  checkoutUrl String?
+
+  rawInitiateResponse Json?
+  rawVerifyResponse   Json?
+
+  events PaymentWebhookEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, providerReference])
+  @@index([orderId])
+  @@index([status])
+  @@index([provider, environment])
+}
+
+model PaymentWebhookEvent {
+  id       String @id @default(cuid())
+  provider PaymentProviderKind
+  // Provider event id, or a stable hash of the payload when none is supplied.
+  eventId  String
+
+  transactionId String?
+  transaction   PaymentTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  payloadHash    String
+  signatureValid Boolean
+  processedAt    DateTime?
+  receivedAt     DateTime  @default(now())
+  rawPayload     Json
+
+  @@unique([provider, eventId])
+  @@index([transactionId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Inventory
+// ─────────────────────────────────────────────────────────────────────────────
+
+model InventoryLog {
+  id        String          @id @default(cuid())
+  productId String
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  change    Int // signed delta
+  reason    InventoryReason
+  resultingStock Int
+  note      String?
+  actorId   String?
+  actor     User?           @relation("InventoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+  orderId   String?
+  order     Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt DateTime        @default(now())
+
+  @@index([productId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Fulfillment config
+// ─────────────────────────────────────────────────────────────────────────────
+
+model DeliveryZone {
+  id                 String  @id @default(cuid())
+  name               String
+  feeKobo            Int
+  estimatedMinutesMin Int?
+  estimatedMinutesMax Int?
+  isActive           Boolean @default(true)
+  sortOrder          Int     @default(0)
+}
+
+model PickupLocation {
+  id        String  @id @default(cuid())
+  name      String
+  line1     String
+  line2     String?
+  city      String
+  phone     String?
+  // { "mon": { "open": "08:00", "close": "20:00" }, ... , "sun": null }
+  openingHours Json
+  slotIntervalMinutes Int @default(30)
+  leadTimeMinutes     Int @default(45)
+  isActive  Boolean @default(true)
+
+  orders Order[]
+}
+
+model Address {
+  id            String  @id @default(cuid())
+  userId        String
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String? // "Home", "Office"
+  recipientName String
+  phone         String
+  line1         String
+  line2         String?
+  city          String
+  area          String?
+  landmark      String?
+  isDefault     Boolean @default(false)
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Settings (singleton) + audit
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Settings {
+  id String @id @default("singleton")
+
+  businessName String @default("Fadiva")
+  tagline      String @default("Supermarket & Café")
+  supportEmail String @default("hello@fadiva.example")
+  supportPhone String @default("")
+  addressText  String @default("")
+
+  packagingFeeKobo    Int @default(20000) // ₦200
+  deliveryFeeFlatKobo Int @default(150000) // ₦1,500
+  deliveryEnabled     Boolean @default(true)
+  pickupEnabled       Boolean @default(true)
+
+  serviceChargePercent Decimal @default(0) @db.Decimal(5, 2)
+  taxPercent           Decimal @default(0) @db.Decimal(5, 2)
+
+  pricesSubjectToChangeNote String @default("Prices are subject to change. A flat packaging fee applies to food orders.")
+
+  // Display mirror only — the effective switch is the PAYMENT_ENV env var.
+  paymentEnvDisplay      PaymentEnv @default(SANDBOX)
+  activePaymentProviders PaymentProviderKind[] @default([OPAY, MONNIFY])
+
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id       String   @id @default(cuid())
+  actorId  String?
+  actor    User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action   String // "order.status_changed", "product.price_updated", ...
+  entity   String
+  entityId String?
+  meta     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

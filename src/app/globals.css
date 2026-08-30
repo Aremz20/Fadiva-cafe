@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/**
+ * Theme tokens. Components consume the semantic colours (surface, foreground,
+ * accent, …) defined in tailwind.config.ts, which resolve to these CSS vars.
+ *
+ *  :root        → public storefront (dark charcoal + gold)
+ *  .theme-admin → admin dashboard (light neutral + gold, for legibility)
+ *
+ * Values are space-separated RGB channels so Tailwind's `<alpha-value>` works.
+ */
+:root {
+  --surface: 22 21 19;
+  --surface-2: 27 26 23;
+  --surface-3: 38 36 31;
+  --border: 58 54 46;
+  --foreground: 241 239 234;
+  --muted: 165 158 146;
+  --accent: 201 151 58;
+  --accent-fg: 20 18 15;
+  --success: 92 168 108;
+  --warning: 214 158 46;
+  --danger: 216 96 82;
+
+  color-scheme: dark;
+}
+
+.theme-admin {
+  --surface: 255 255 255;
+  --surface-2: 249 248 246;
+  --surface-3: 241 239 235;
+  --border: 223 219 211;
+  --foreground: 33 31 27;
+  --muted: 108 102 92;
+  --accent: 176 127 44;
+  --accent-fg: 255 255 255;
+  --success: 34 128 62;
+  --warning: 172 122 12;
+  --danger: 190 58 44;
+
+  color-scheme: light;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-surface text-foreground font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display tracking-display uppercase;
+    font-weight: 600;
+  }
+
+  ::selection {
+    @apply bg-accent/30;
+  }
+
+  /* Visible, on-brand focus ring for keyboard users across the whole app. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-surface;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Small-caps letterspaced eyebrow, echoing the printed Delight Menu. */
+  .eyebrow {
+    @apply font-display text-xs uppercase tracking-display text-accent;
+  }
+}
