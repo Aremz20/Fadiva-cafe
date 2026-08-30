@@ -29,10 +29,10 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-1">
           <Link
-            href="/account"
+            href="/track"
             className="hidden h-11 items-center rounded-card px-3 text-sm text-foreground/80 hover:bg-surface-3 hover:text-foreground sm:inline-flex"
           >
-            Account
+            Track order
           </Link>
           <CartIndicator />
         </div>

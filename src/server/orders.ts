@@ -185,23 +185,6 @@ export async function createPendingOrder(
         },
       });
 
-      if (input.fulfillmentType === 'DELIVERY' && input.saveAddress && actor?.userId) {
-        await prisma.address
-          .create({
-            data: {
-              userId: actor.userId,
-              recipientName: input.customerName,
-              phone: input.phone,
-              line1: input.delivery!.line1,
-              line2: input.delivery!.line2 || null,
-              city: input.delivery!.city,
-              area: input.delivery!.area || null,
-              landmark: input.delivery!.landmark || null,
-            },
-          })
-          .catch(() => undefined);
-      }
-
       return { id: order.id, orderNumber: order.orderNumber, totalKobo: order.totalKobo };
     } catch (err) {
       if (

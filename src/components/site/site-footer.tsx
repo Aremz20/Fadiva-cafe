@@ -27,11 +27,11 @@ export function SiteFooter() {
         </div>
 
         <div>
-          <h3 className="eyebrow mb-3 normal-case">Account</h3>
+          <h3 className="eyebrow mb-3 normal-case">Help</h3>
           <ul className="space-y-2 text-sm text-foreground/80">
-            <li><Link href="/account" className="hover:text-accent">Orders &amp; addresses</Link></li>
+            <li><Link href="/track" className="hover:text-accent">Track your order</Link></li>
             <li><Link href="/cart" className="hover:text-accent">Cart</Link></li>
-            <li><Link href="/login" className="hover:text-accent">Sign in</Link></li>
+            <li><Link href="/login" className="hover:text-accent">Staff sign in</Link></li>
           </ul>
         </div>
 

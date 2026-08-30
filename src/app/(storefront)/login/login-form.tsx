@@ -15,39 +15,22 @@ function SubmitButton() {
   );
 }
 
-export function LoginForm({
-  callbackUrl,
-  googleEnabled,
-}: {
-  callbackUrl?: string;
-  googleEnabled: boolean;
-}) {
+export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
   const [state, formAction] = useActionState<LoginState, FormData>(authenticate, {});
 
   return (
-    <div className="space-y-4">
-      <form action={formAction} className="space-y-4">
-        <input type="hidden" name="callbackUrl" value={callbackUrl ?? ''} />
-        <div>
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" autoComplete="email" required />
-        </div>
-        <div>
-          <Label htmlFor="password">Password</Label>
-          <Input id="password" name="password" type="password" autoComplete="current-password" required />
-        </div>
-        {state.error && <p className="text-sm text-danger">{state.error}</p>}
-        <SubmitButton />
-      </form>
-
-      {googleEnabled && (
-        <form action="/api/auth/signin/google" method="post">
-          <input type="hidden" name="callbackUrl" value={callbackUrl ?? '/account'} />
-          <Button type="submit" variant="outline" className="w-full">
-            Continue with Google
-          </Button>
-        </form>
-      )}
-    </div>
+    <form action={formAction} className="space-y-4">
+      <input type="hidden" name="callbackUrl" value={callbackUrl ?? ''} />
+      <div>
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" name="email" type="email" autoComplete="email" required />
+      </div>
+      <div>
+        <Label htmlFor="password">Password</Label>
+        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+      </div>
+      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      <SubmitButton />
+    </form>
   );
 }

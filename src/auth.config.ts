@@ -20,9 +20,6 @@ export const authConfig = {
       if (pathname.startsWith('/admin')) {
         return role === 'ADMIN' || role === 'STAFF';
       }
-      if (pathname.startsWith('/account')) {
-        return Boolean(auth?.user);
-      }
       return true;
     },
     jwt({ token, user }) {

@@ -42,7 +42,6 @@ export const checkoutSchema = z
     customerNote: z.string().trim().max(500).optional().or(z.literal('')),
     delivery: deliveryDetailsSchema.optional(),
     pickup: pickupDetailsSchema.optional(),
-    saveAddress: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.fulfillmentType === 'DELIVERY' && !data.delivery) {

@@ -50,11 +50,11 @@ export function MobileNav() {
                 </Link>
               ))}
               <Link
-                href="/account"
+                href="/track"
                 onClick={() => setOpen(false)}
                 className="mt-2 rounded-card px-3 py-3 text-sm font-medium text-foreground/90 hover:bg-surface-3"
               >
-                Account
+                Track order
               </Link>
             </nav>
           </div>

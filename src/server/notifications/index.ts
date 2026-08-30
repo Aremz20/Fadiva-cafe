@@ -86,7 +86,13 @@ interface OrderNotificationInput {
 export async function notifyOrderConfirmed(order: OrderNotificationInput): Promise<void> {
   const total = formatNaira(order.totalKobo);
   const fulfil = order.fulfillmentType === 'DELIVERY' ? 'for delivery' : 'for pickup';
-  const line = `Hi ${order.customerName}, we've received your Fadiva order ${order.orderNumber} (${total}) ${fulfil}. We'll let you know when it's ready.`;
+  const trackUrl =
+    order.email && process.env.NEXT_PUBLIC_APP_URL
+      ? ` Track it: ${process.env.NEXT_PUBLIC_APP_URL}/track?order=${encodeURIComponent(
+          order.orderNumber,
+        )}&email=${encodeURIComponent(order.email)}`
+      : '';
+  const line = `Hi ${order.customerName}, we've received your Fadiva order ${order.orderNumber} (${total}) ${fulfil}. We'll let you know when it's ready.${trackUrl}`;
 
   const tasks: Promise<unknown>[] = [];
   if (order.email) {

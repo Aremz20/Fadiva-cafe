@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth-helpers';
 import { LoginForm } from './login-form';
 
-export const metadata: Metadata = { title: 'Sign in' };
+export const metadata: Metadata = { title: 'Staff sign in', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function LoginPage({
@@ -14,24 +14,24 @@ export default async function LoginPage({
 }) {
   const { callbackUrl } = await searchParams;
   const user = await getCurrentUser();
-  if (user) redirect(callbackUrl || (user.role === 'CUSTOMER' ? '/account' : '/admin'));
+  if (user && (user.role === 'ADMIN' || user.role === 'STAFF')) {
+    redirect(callbackUrl || '/admin');
+  }
 
   return (
     <div className="container-page flex min-h-[70vh] items-center justify-center py-12">
       <div className="w-full max-w-sm">
-        <h1 className="text-2xl">Sign in</h1>
+        <h1 className="text-2xl">Staff sign in</h1>
         <p className="mt-2 text-sm text-muted">
-          Customers and staff sign in here. Staff are routed to the dashboard automatically.
+          For Fadiva staff and administrators. Customers don&apos;t need an account —{' '}
+          <Link href="/track" className="text-accent hover:underline">
+            track an order
+          </Link>{' '}
+          with your email instead.
         </p>
         <div className="mt-6">
-          <LoginForm callbackUrl={callbackUrl} googleEnabled={Boolean(process.env.AUTH_GOOGLE_ID)} />
+          <LoginForm callbackUrl={callbackUrl} />
         </div>
-        <p className="mt-6 text-sm text-muted">
-          New customer?{' '}
-          <Link href="/register" className="text-accent hover:underline">
-            Create an account
-          </Link>
-        </p>
       </div>
     </div>
   );

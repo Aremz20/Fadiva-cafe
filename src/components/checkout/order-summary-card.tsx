@@ -1,8 +1,23 @@
 import { Card } from '@/components/ui/primitives';
 import { formatNaira } from '@/lib/money';
-import type { CustomerOrder } from '@/server/order-view';
 
-export function OrderSummaryCard({ order }: { order: CustomerOrder }) {
+interface SummaryOrder {
+  orderNumber: string;
+  subtotalKobo: number;
+  packagingFeeKobo: number;
+  deliveryFeeKobo: number;
+  discountKobo: number;
+  totalKobo: number;
+  items: {
+    id: string;
+    quantity: number;
+    nameSnapshot: string;
+    lineTotalKobo: number;
+    selectedOptions: unknown;
+  }[];
+}
+
+export function OrderSummaryCard({ order }: { order: SummaryOrder }) {
   return (
     <Card className="p-5">
       <h2 className="text-lg">Order {order.orderNumber}</h2>

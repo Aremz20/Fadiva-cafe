@@ -29,7 +29,7 @@ export async function authenticate(_prev: LoginState, formData: FormData): Promi
 
   const email = String(formData.get('email') ?? '');
   const password = String(formData.get('password') ?? '');
-  const callbackUrl = String(formData.get('callbackUrl') ?? '/account') || '/account';
+  const callbackUrl = String(formData.get('callbackUrl') ?? '/admin') || '/admin';
 
   try {
     await signIn('credentials', { email, password, redirectTo: callbackUrl });

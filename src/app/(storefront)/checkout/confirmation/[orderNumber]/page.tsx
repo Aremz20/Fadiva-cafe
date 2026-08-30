@@ -100,8 +100,11 @@ export default async function ConfirmationPage({
           <Link href="/" className="text-sm text-accent hover:underline">
             Continue shopping
           </Link>
-          <Link href="/account" className="text-sm text-accent hover:underline">
-            View my orders
+          <Link
+            href={`/track?order=${encodeURIComponent(order.orderNumber)}&email=${encodeURIComponent(order.guestEmail ?? '')}`}
+            className="text-sm text-accent hover:underline"
+          >
+            Track this order
           </Link>
         </div>
       </div>

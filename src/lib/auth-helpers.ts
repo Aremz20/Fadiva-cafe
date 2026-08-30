@@ -15,13 +15,6 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   return (session?.user as SessionUser | undefined) ?? null;
 }
 
-/** For customer-only pages. */
-export async function requireUser(callbackUrl = '/account'): Promise<SessionUser> {
-  const user = await getCurrentUser();
-  if (!user) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
-  return user;
-}
-
 /** For any admin/staff page. */
 export async function requireStaff(callbackUrl = '/admin'): Promise<SessionUser> {
   const user = await getCurrentUser();
