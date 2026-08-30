@@ -126,4 +126,19 @@ describe('MonnifyProvider.handleWebhook', () => {
     const res = await provider.handleWebhook(tampered);
     expect(res.signatureValid).toBe(false);
   });
+
+  it('maps explicit paymentStatus values', async () => {
+    const pending = await provider.handleWebhook(
+      build({ eventType: 'TX', eventData: { paymentReference: 'r', paymentStatus: 'PENDING' } }),
+    );
+    expect(pending.status).toBe('PENDING');
+    const failed = await provider.handleWebhook(
+      build({ eventType: 'TX', eventData: { paymentReference: 'r', paymentStatus: 'FAILED' } }),
+    );
+    expect(failed.status).toBe('FAILED');
+    const expired = await provider.handleWebhook(
+      build({ eventType: 'TX', eventData: { paymentReference: 'r', paymentStatus: 'EXPIRED' } }),
+    );
+    expect(expired.status).toBe('ABANDONED');
+  });
 });

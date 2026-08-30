@@ -28,6 +28,9 @@ import { sha256Hex } from './util';
  */
 const DECISION_STATUS: Record<string, NormalizedPaymentStatus> = {
   success: 'PAID',
+  // "underpay" simulates a tampered/short payment: provider reports PAID but
+  // for less than we asked — the orchestrator must reject it.
+  underpay: 'PAID',
   fail: 'FAILED',
   abandon: 'ABANDONED',
   pending: 'PENDING',
@@ -71,9 +74,16 @@ export class MockPaymentProvider implements PaymentProvider {
       (lastEvent?.rawPayload as { decision?: string } | null)?.decision ?? 'pending';
     const status = DECISION_STATUS[decision] ?? 'PENDING';
 
+    const amountPaidKobo =
+      status !== 'PAID'
+        ? null
+        : decision === 'underpay'
+          ? Math.max(0, tx.amountKobo - 5000)
+          : tx.amountKobo;
+
     return {
       status,
-      amountPaidKobo: status === 'PAID' ? tx.amountKobo : null,
+      amountPaidKobo,
       currency: 'NGN',
       providerTransactionId: tx.providerTransactionId,
       raw: { mock: true, decision },
