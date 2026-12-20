@@ -87,6 +87,7 @@ New migration: edit `schema.prisma` → `npm run prisma:migrate -- --name <what>
 | "Payment still processing" after clicking Pay on the mock page | Historical bug (fixed). If it recurs, check `PaymentWebhookEvent` rows and that `MockPaymentProvider.verify` finds the event (`rawPayload.reference`). |
 | Cart click does nothing right after page load | Hydration not finished; wait a moment. |
 | Prisma warning `package.json#prisma is deprecated` | Harmless on Prisma 6; migrate seed config to `prisma.config.ts` before Prisma 7. |
+| `npm warn allow-scripts … fsevents` during `npm ci` | Harmless (optional macOS file-watcher install script not in `allowScripts`). Verified: a clean clone installs, typechecks and passes all 31 tests with this warning. |
 | Port 3000 busy | `lsof -ti:3000 \| xargs kill` (only if it's your own dev server). |
 
 ## 8. Resetting local data
