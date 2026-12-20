@@ -1,0 +1,60 @@
+# Decision log
+
+Format: **decision** — *why* — consequences. "Owner" = a decision made by the business owner (don't reverse without asking); "Eng" = engineering choice (revisit freely with good reason).
+
+## Product decisions (Owner)
+
+| # | Decision | Why / consequences |
+|---|---|---|
+| P1 | **All three sections (supermarket, café, restaurant) in v1**, one `Product` model, one cart | Owner's brief: support all three from day one, not as a bolt-on. Section-specific fields are nullable columns on `Product`. |
+| P2 | **No customer accounts — guest checkout with email only; order lookup at `/track`; reorder from there** | Owner: "no need of user creating an account upon payment — they just need to input their email". Removed `/register`, `/account`, Google login from the storefront; Auth.js is staff-only. Consequence: no saved addresses/history, "customers" in admin are derived from order emails. |
+| P3 | **Flat delivery fee** (default ₦1,500), no delivery zones | Owner chose "flat delivery fee for now" over supplying a zone list. `DeliveryZone` model left unused. |
+| P4 | **Flat packaging fee** (default ₦200), only on orders containing café/restaurant items; "prices are subject to change" notice | From the brief (printed Delight Menu). Both editable in Settings. |
+| P5 | **Two payment methods: OPay and Moniepoint (via Monnify)**, selectable, not merged | From the brief. Live merchant accounts exist; **live only after owner signs off sandbox** and a small real transaction succeeds. |
+| P6 | **Placeholder credentials/data for now** | Owner had no sandbox keys ready ("placeholders for now"); real Delight Menu prices and supermarket catalog to be supplied later. |
+| P7 | **Hosting: Namecheap (domain) + Vercel (app)**; DB provider open | Namecheap has no managed Postgres → VPS Postgres or Neon. |
+| P8 | **Generated SVG illustrations** instead of photos; animated CSS/SVG café hero instead of video | Owner picked "Generated SVG art"; no licensed photography available. `imageUrl` overrides per product. |
+| P9 | Brand: charcoal + gold `#c9973a`, serif display (Cormorant Garamond, small-caps-style letterspacing) + Inter, gold cart+fork logo; admin on a light theme with the same gold | From the brief. |
+| P10 | Project folder renamed from `first_ambition_corporate_website` → `Fadiva Website` | Owner didn't want the old name. No code references the old name. |
+| P11 | Build and review **one step at a time** with checkpoints | Owner's process choice ("checkpoint after each step"). |
+
+## Architecture decisions (Eng)
+
+| # | Decision | Why / consequences |
+|---|---|---|
+| A1 | **Single Next.js 15 monolith**; webhooks are route handlers, not a separate Express service | Serverless webhooks are fine; idempotency lives in the DB (unique key), not process isolation; fewer moving parts. Revisit only if volume/isolation demands. |
+| A2 | **Money = integer kobo** everywhere; ₦ conversion only at UI/provider edges | Avoids float bugs ("costliest kind"). Monnify (₦) converted inside `monnify.ts`. |
+| A3 | **Server re-prices from the DB; client prices ignored; totals via the pure, tested `calculateOrderTotal`** | Anti-tamper; single source of truth for money math. |
+| A4 | **`PaymentProvider` interface** (`initiate/verify/handleWebhook`) + registry; orchestration in `payments/service.ts` | Swap/add processors without touching checkout; providers stay pure. |
+| A5 | **Never trust the browser redirect or the raw webhook body to mark paid**: always server-to-server `verify()` + amount match, idempotent via `PaymentWebhookEvent` and a conditional `updateMany` | Brief requirement; Monnify docs flag tampering. |
+| A6 | **Separate `PaymentTransaction` ledger** (raw initiate/verify payloads, env) from `Order` | Audit & reconciliation; CSV export. |
+| A7 | **`PAYMENT_ENV` is an env var, shown read-only in admin** | Live credentials must not be switchable from a UI. |
+| A8 | **Mock provider that reuses the real pipeline** (decision travels as a webhook event; `verify()` reads it back) instead of stubbing orders directly | No sandbox keys existed; exercises idempotency/verify/amount guard for free. *Trade-off:* mock success endpoint is unauthenticated when enabled → needs a prod guard (open P0). |
+| A9 | **Stock is checked at checkout but deducted when payment is confirmed** (and restored if a paid order is cancelled) | Avoids holding stock for abandoned checkouts. *Trade-off:* oversell window; pending orders never expire. |
+| A10 | **Auth.js v5 beta, JWT sessions, no DB adapter; edge-safe config split (`auth.config.ts` vs `auth.ts`); role re-read from DB each `jwt()`** | Edge middleware can't run Prisma/bcrypt; stateless sessions; role changes take effect immediately. Costs a query per session read; beta dependency. |
+| A11 | **Section-scoped STAFF** via `User.sectionScopes[]`, enforced in catalog/inventory | Brief: "supermarket-only stock manager". Not extended to orders/payments/reports (gap). |
+| A12 | **Staff invites = copyable token link** (`/join?token=`), not email | No email provider yet. |
+| A13 | **Customers in admin = orders grouped by email** + `CustomerNote` keyed by email | Follows from P2. |
+| A14 | **Admin option editing replaces all option groups on save** | Simplest correct admin UX. *Trade-off:* option IDs change on every product save → stale carts break (KNOWN_ISSUES P2). |
+| A15 | **Product illustrations chosen by keyword regexes over name+category** (first match wins; packaged-grocery rules before prepared-food) | No photos; every card gets a fitting image. Order matters (documented in `product-art.tsx`). |
+| A16 | **Tailwind v3 with CSS-variable semantic tokens**; `.theme-admin` flips them | Dark storefront / light admin from the same components. Tailwind 4 was not adopted for stability. |
+| A17 | **In-memory rate limiter** | Simple v1; documented as insufficient for serverless. |
+| A18 | **`force-dynamic` on DB pages; no caching layer** | Catalog/price edits must appear instantly; traffic is small. |
+| A19 | **Server Actions instead of a REST API** | Fewer layers for an internal app; Zod at each boundary. |
+| A20 | **Local dev DB = Homebrew Postgres 16** | No Docker on the dev machine. |
+
+## Superseded / reversed decisions
+
+- *Customer accounts + Google login + account area* (original brief, partly built as `/register`, `/login` for customers, `/account` plan) → **removed** after P2.
+- *`/register?invite=` for staff invites* → replaced by `/join?token=` (the old link broke when `/register` was deleted).
+- *Mock state stored in `PaymentTransaction.rawVerifyResponse`* → replaced by reading the latest `PaymentWebhookEvent` (the orchestrator overwrote the field).
+- *Project dir `fadiva`* → briefly used, final name `Fadiva Website` to match the tool-managed working directory.
+
+## Open decisions (need the owner)
+
+1. Postgres host (VPS vs Neon vs other).
+2. Whether to keep Google login code (dormant) or delete it.
+3. Delivery zones later? (Owner can still supply zones/fees.)
+4. Tax/service charge needed?
+5. Email/SMS providers (Resend/Termii were assumptions).
+6. Real catalog, pickup address/hours, support contacts, photos.

@@ -8,6 +8,8 @@ Nigerian payments (OPay + Moniepoint/Monnify) and a role-gated admin dashboard.
 - **Currency:** Nigerian Naira. All money is stored as **integer kobo** (₦1 = 100 kobo) and formatted `₦1,234.00` at the edges — see [`src/lib/money.ts`](src/lib/money.ts).
 - **Customers never create an account** — they check out with an email and track orders at `/track`. `/login` is staff/admin only.
 
+> **Taking over this project?** Start with [`docs/HANDOVER.md`](docs/HANDOVER.md) and [`CLAUDE.md`](CLAUDE.md). The full knowledge base is indexed in [`docs/README.md`](docs/README.md).
+
 ---
 
 ## 1. Prerequisites
@@ -151,6 +153,6 @@ scripts/                     smoke-payment, seed-demo-orders
 
 - Passwords hashed with bcrypt (cost 12). Sessions are JWT; `/admin` gated in edge middleware.
 - Checkout re-prices the entire cart from the database — client-supplied prices are ignored.
-- Login, checkout, payment-start and registration endpoints are rate-limited (in-memory; set `RATELIMIT_REDIS_*` for multi-instance).
+- Login, checkout and payment-start are rate-limited by an **in-memory, per-instance** limiter. A shared Redis limiter is **not implemented yet** (`RATELIMIT_REDIS_*` are reserved, unused) — see [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 - Webhook handlers verify HMAC signatures, are idempotent, and confirm the amount server-side before crediting an order.
 - Payment secrets are never logged and never sent to the client.

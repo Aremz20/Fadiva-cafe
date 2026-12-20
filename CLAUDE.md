@@ -1,0 +1,89 @@
+# CLAUDE.md — Fadiva
+
+Instructions for any Claude (or other AI/human developer) working in this repository. Read this first, then `docs/HANDOVER.md`. Everything here was verified against the code at handover time (see `docs/DEVELOPMENT_HISTORY.md`); if the code and this file disagree, trust the code and fix the doc.
+
+## What Fadiva is
+
+A Nigerian business that runs **a supermarket, a café and a restaurant under one brand**. This repo is its **online ordering website + admin dashboard**:
+
+- Customers browse three sections, fill **one mixed cart**, check out **as a guest (email only — no accounts)** for **delivery or pickup**, and pay with **OPay** or **Moniepoint (Monnify)**.
+- Staff/admins use a role-gated `/admin` to manage orders, catalog, stock, payments reconciliation, reports, staff and settings.
+- Currency is **Naira (₦)**. Brand: dark charcoal + gold (`#c9973a`), serif display headings + clean sans body. Logo: gold shopping-cart-plus-fork.
+
+Stage: **feature-complete v1 on a local/sandbox-simulated stack; NOT deployed, NOT live.** Real payment-provider integration has never been exercised against real OPay/Monnify servers. See `docs/ROADMAP.md` and `docs/KNOWN_ISSUES.md`.
+
+## Stack
+
+Next.js 15 (App Router, RSC + Server Actions) · React 19 · TypeScript (strict, `noUncheckedIndexedAccess`) · Tailwind 3 · PostgreSQL + Prisma 6 · Auth.js v5 beta (JWT, credentials) · Zod · Zustand (cart) · Recharts · Vitest. Local DB: Homebrew `postgresql@16`.
+
+## Commands
+
+```bash
+npm run dev                # http://localhost:3000
+npm run typecheck          # tsc --noEmit        (must be clean)
+npm test                   # vitest, 31 tests    (must pass)
+npm run build              # prisma generate && next build
+npm run lint
+npm run prisma:migrate     # prisma migrate dev  (needs CREATEDB role for shadow DB)
+npm run db:seed            # placeholder catalog + admin/staff users + pickup location + settings
+npm run smoke:payment      # END-TO-END payment pipeline vs your local DB (OPay+Monnify+tamper+idempotency). Needs PAYMENTS_MOCK=1.
+npm run seed:demo-orders   # adds 3 paid demo orders (needs PAYMENTS_MOCK=1)
+```
+
+`/verify` (Claude slash command in `.claude/commands/verify.md`) runs typecheck + tests + smoke.
+
+## Layout (see `docs/SYSTEM_ARCHITECTURE.md`)
+
+```
+prisma/schema.prisma, migrations/, seed.ts      data model
+src/lib/          PURE, tested: money, order-total, sections, cart-store, rate-limit, checkout-schema, cn
+src/server/       server-only: payments/, orders, catalog, settings, pickup, notifications, storage, admin/*
+src/app/(storefront)/   public site + checkout + /track + /login + /join
+src/app/admin/    role-gated dashboard (each folder = page + actions.ts)
+src/app/api/      auth + payment webhook receivers
+src/components/   ui/, brand/, catalog/, cart/, checkout/, site/, admin/
+tests/            vitest (money, order-total, payments)      scripts/  smoke + demo seed
+```
+
+## Non-negotiable invariants (do not change without the owner's approval)
+
+1. **Money is integer kobo everywhere** (₦1 = 100 kobo). Convert only at edges (`src/lib/money.ts`); Monnify uses Naira and is converted inside `monnify.ts` only. Never use floats for money.
+2. **The server re-prices every order from the DB.** Client-sent prices are ignored (`src/server/orders.ts`). Totals come only from the pure `calculateOrderTotal()` (`src/lib/order-total.ts`).
+3. **An order becomes paid ONLY via** provider `verify()` (server-to-server) **+ amount match** inside `confirmPaymentByReference()` (`src/server/payments/service.ts`) — never from a browser redirect or an unverified webhook body. Keep it idempotent (`PaymentWebhookEvent` unique `[provider,eventId]`, conditional `updateMany` on `PENDING_PAYMENT`).
+4. **`PAYMENT_ENV` is an environment variable on purpose** — live keys must not be switchable from the admin UI. **Never set `PAYMENT_ENV=live` or put live credentials anywhere without the owner's explicit sign-off** (live OPay/Monnify merchant accounts exist). Sandbox first, then a small real transaction.
+5. **No customer accounts.** Customers are guests (`Order.guestEmail/guestPhone`); order lookup is `/track` (order number + email). Auth.js is **staff/admin only**. Do not add customer sign-up/login/`/account` (owner decision).
+6. **Never commit secrets.** `.env` is git-ignored; `.env.example` is the template and must be kept in sync with `src/env.ts`.
+7. **`PAYMENTS_MOCK` must be `0`/unset outside local dev** (it simulates payment success; currently no code guard — see KNOWN_ISSUES P0).
+8. Keep the provider abstraction: checkout/order code talks to `PaymentProvider`, never to OPay/Monnify directly.
+
+## Conventions
+
+- Next 15: `params`/`searchParams` are **Promises** (`await` them). DB-backed pages export `dynamic = 'force-dynamic'`. Mutations are **Server Actions** (`'use server'`, in an `actions.ts` next to the page) validated with **Zod**; authorise with `requireStaff()/requireAdmin()/canManageSection()` from `src/lib/auth-helpers.ts` *inside the action*, not only in middleware.
+- Server-only modules start with `import 'server-only'`. Import alias `@/` → `src/`.
+- Styling: Tailwind with semantic tokens (`bg-surface`, `text-foreground`, `text-accent`, …) backed by CSS vars in `globals.css`. Storefront is dark (`:root`); admin is light via the `.theme-admin` wrapper. `h1/h2` are uppercase serif letterspaced; `h3/h4` serif normal-case. Use `cn()` for class merging; buttons via `Button`/`buttonClass`.
+- Product images: use `ProductImage` (real `imageUrl` photo, else keyword-matched SVG illustration in `components/brand/product-art.tsx`).
+- Comments explain *why*. Keep functions small and typed; no `any` without a reason.
+- Commit style: short imperative subject + body; this repo's history is one commit per build step.
+
+## Gotchas that have already bitten us
+
+- **Never run `next build` while `next dev` is running** — they share `.next`; the dev server then serves 500s / unstyled pages. Fix: stop dev, `rm -rf .next`, restart.
+- Scripts run under `tsx`/node must use `node --conditions=react-server --import tsx …` because the `server-only` package throws outside React Server bundling. Vitest aliases it to a stub (`vitest.config.ts`).
+- npm 11 blocks dependency install scripts: approvals live in `package.json#allowScripts` (prisma, esbuild, …); if a fresh install lacks Prisma engines run `npm approve-scripts`.
+- The project path contains a **space** (`Fadiva Website`) in the original machine — quote paths in shell commands.
+- `prisma migrate dev` needs a DB role with `CREATEDB` (shadow database). `DIRECT_DATABASE_URL` must be set (Prisma `directUrl`) even locally.
+- Don't hit `/checkout` etc. expecting data without running `npm run db:seed` first.
+- `Account`/`Session`/`VerificationToken`/`Address`/`DeliveryZone`/`User.adminNotes` and several `Settings` columns exist in the schema but are **unused** (see `docs/DATABASE.md`). Don't assume they work.
+
+## How future agents should work
+
+1. Read `docs/HANDOVER.md` → `docs/KNOWN_ISSUES.md` → `docs/ROADMAP.md`. Pick work from the roadmap in priority order unless told otherwise.
+2. **Verify before claiming done:** `npm run typecheck && npm test`, and for anything touching orders/payments run `PAYMENTS_MOCK=1 npm run smoke:payment`. For UI changes, run the dev server and look at it (mobile width first — most traffic is mobile).
+3. Prefer small, reviewable changes; don't refactor working code during unrelated work. Add/extend tests for money math and payment logic.
+4. Update the relevant doc in `docs/` (and `docs/DECISIONS.md` for any new architectural decision) in the same change.
+5. Ask the owner before: going live, touching live credentials, changing pricing/fee rules, adding customer accounts, changing the data model destructively, or deleting data.
+6. Don't claim the real OPay/Monnify integrations work — they are written from provider docs and unverified against real sandboxes.
+
+## Where things are documented
+
+`docs/README.md` indexes everything: HANDOVER, PROJECT_OVERVIEW, SYSTEM_ARCHITECTURE, FEATURES, DATABASE, API_AND_ROUTES, INTEGRATIONS, AUTH_AND_SECURITY, ENVIRONMENT, DEVELOPMENT, DEPLOYMENT, TESTING, DECISIONS, DEVELOPMENT_HISTORY, KNOWN_ISSUES, ROADMAP, AI_DEVELOPMENT.

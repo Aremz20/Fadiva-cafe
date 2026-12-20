@@ -3,7 +3,8 @@ import type { NextAuthConfig } from 'next-auth';
 /**
  * Edge-safe auth config: no database adapter, no Node-only crypto. Used by
  * `middleware.ts` for route protection. The full config (src/auth.ts) spreads
- * this and adds the Credentials/Google providers + Prisma adapter.
+ * this and adds the Credentials (and optional Google) providers. NOTE: no Prisma
+ * adapter is used — sessions are stateless JWTs (see docs/AUTH_AND_SECURITY.md).
  */
 export const authConfig = {
   pages: {
