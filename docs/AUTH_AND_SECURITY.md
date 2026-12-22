@@ -59,7 +59,7 @@ Every page has a Content-Security-Policy with a fresh nonce (`src/lib/csp.ts`), 
 
 ## Uploads
 
-Signed-in staff for that section only, 4 MB, JPEG, PNG or WebP judged by content rather than name. Every image is re-encoded, which strips location data and anything hidden inside.
+Signed-in staff for that section only, JPEG, PNG or WebP judged by content rather than name, 4 MB at most. Larger phone photos are shrunk in the browser first (`src/lib/shrink-image.ts`). Every image is re-encoded, which strips location data and anything hidden inside.
 
 ## Secrets
 

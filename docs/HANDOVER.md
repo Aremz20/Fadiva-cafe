@@ -45,7 +45,7 @@ One new migration, `20261222120000_production_hardening`. It only adds. Existing
 |---|---|
 | `npm run typecheck`, `npm run lint` | Clean |
 | `npm test` | 229 pass |
-| `npm run test:e2e` | 40 pass (20 phone, 20 desktop) |
+| `npm run test:e2e` | 42 pass (21 phone, 21 desktop) |
 | `npm run smoke:payment` | SMOKE PASS (simulated providers) |
 | `npm run build` | Passes; refuses mock payments |
 | `npm audit` | 0 vulnerabilities |

@@ -116,6 +116,22 @@ test('create a product with a photo and options, sell it, change it', async ({ p
   expect(problems).toEqual([]);
 });
 
+test('a large phone photo is shrunk and accepted', async ({ page }) => {
+  // Noise doesn't compress, so this is bigger than the 4 MB the server takes.
+  const photo = await sharp({
+    create: { width: 3000, height: 4000, channels: 3, background: '#888', noise: { type: 'gaussian', mean: 128, sigma: 60 } },
+  }).jpeg({ quality: 90 }).toBuffer();
+  expect(photo.byteLength).toBeGreaterThan(5 * 1024 * 1024);
+
+  await signIn(page, STAFF);
+  await page.goto('/admin/catalog/supermarket/new');
+  const sent = page.waitForRequest('**/api/admin/uploads');
+  await page.locator('#photo').setInputFiles({ name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: photo });
+  const size = (await (await sent).allHeaders())['content-length'];
+  expect(Number(size)).toBeLessThan(4 * 1024 * 1024);
+  await expect(page.getByText('Replace photo')).toBeVisible();
+});
+
 test('WhatsApp order: attendant confirms, customer pays, staff finish it', async ({ page, browser }, info) => {
   const email = `wa-${info.project.name}@example.com`;
   const customer = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });

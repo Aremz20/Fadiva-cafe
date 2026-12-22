@@ -49,7 +49,7 @@ These have a working default. Changing them is quick.
 | Area | Evidence |
 |---|---|
 | Unit and integration tests | 229 pass (144 unit, 85 against a real Postgres) |
-| Browser journeys | 20 pass on a phone size and 20 on desktop |
+| Browser journeys | 21 pass on a phone size and 21 on desktop |
 | Tests catch real faults | Six critical checks were broken on purpose; tests failed each time |
 | Production build | Builds, starts, serves with its security policy and no console errors. Refuses to build or start with mock payments on |
 | Launch rehearsal | Empty database → first administrator by one-time link → category, product and pickup location created in the dashboard → customer order placed |

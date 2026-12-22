@@ -7,6 +7,7 @@ import { ProductImage } from '@/components/brand/product-art';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select, Textarea } from '@/components/ui/primitives';
 import { useFormAction } from '@/components/ui/use-form-action';
+import { shrinkPhoto } from '@/lib/shrink-image';
 import type { SectionSlug } from '@/lib/sections';
 
 interface OptionValueDraft {
@@ -344,11 +345,16 @@ function PhotoField({
 
   async function upload(file: File) {
     setError(null);
-    if (file.size > 4 * 1024 * 1024) return setError('Choose an image smaller than 4 MB.');
     setBusy(true);
     try {
+      const photo = await shrinkPhoto(file);
+      if (photo.size > 4 * 1024 * 1024) {
+        setError('This photo is too large to send. Try taking it again, or choose another one.');
+        setBusy(false);
+        return;
+      }
       const body = new FormData();
-      body.set('file', file);
+      body.set('file', photo);
       body.set('section', sectionEnum);
       const res = await fetch('/api/admin/uploads', { method: 'POST', body });
       const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
@@ -383,7 +389,7 @@ function PhotoField({
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="h-4 w-4" aria-hidden="true" />}
                 {busy ? 'Uploading…' : imageUrl ? 'Replace photo' : 'Upload photo'}
               </label>
-              <p className="text-muted">JPG, PNG or WebP, up to 4 MB. Square photos look best.</p>
+              <p className="text-muted">Take one with your phone or choose a picture. Square photos look best.</p>
             </>
           ) : (
             <p className="text-muted">Photo upload is off until image storage is set up. An illustration is shown for now.</p>
