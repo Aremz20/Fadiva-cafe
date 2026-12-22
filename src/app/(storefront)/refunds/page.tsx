@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { OwnerToConfirm, PolicyPage } from '@/components/site/policy';
+import { PolicyPage } from '@/components/site/policy';
 
 export const metadata: Metadata = {
   title: 'Refunds and cancellations',
@@ -44,7 +44,7 @@ export default function RefundsPage() {
         days to show the money.
       </p>
       <p>
-        <OwnerToConfirm>how many working days Fadiva takes to send a refund</OwnerToConfirm>
+        Where money is due back to you, we send it within 7 business days.
       </p>
       <p>We will never ask for your card PIN, one-time code or banking password to give you a refund.</p>
     </PolicyPage>

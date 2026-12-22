@@ -73,7 +73,8 @@ export default async function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <p>
-        <OwnerToConfirm>how long order records are kept for accounting and tax</OwnerToConfirm>
+        We keep order records for 1 year. Where tax or company law requires longer (usually six years for sales and
+        payment records), we keep those records for as long as it requires.
       </p>
 
       <h2>Your rights</h2>

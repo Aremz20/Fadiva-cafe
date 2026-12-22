@@ -67,6 +67,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H18 | **`admin:create` prints a one-time link** | No shared or default password ever exists in production |
 | H19 | **Font files live in the repo**, not fetched from Google at build | A bad answer from Google failed a build on 22 December 2026 and could have blocked a release. Includes the letters Yoruba and Igbo need |
 | H20 | **No refunds on paid orders** (owner decision, 22 December 2026, reported as agreed with the lawyer). Money still goes back for double charges, payments after cancellation, items not supplied and orders Fadiva cancels; wrong or spoiled items are replaced or put right | They sell food. The exceptions and the "rights the law gives you" line stay because a blanket ban cannot remove statutory rights |
+| H21 | **Order records kept 1 year** (owner, 22 December 2026), longer where tax or company law requires; refunds that are due go out within 7 business days | Six years is the usual legal minimum for sales and payment records. Nothing deletes old orders automatically |
 
 
 ## Superseded / reversed decisions
