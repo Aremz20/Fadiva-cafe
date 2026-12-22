@@ -1,33 +1,20 @@
 import 'server-only';
-import { env } from '@/env';
+import { env, isProduction } from '@/env';
 import { LocalStorageProvider } from './local';
+import { S3StorageProvider } from './s3';
 import type { StorageProvider } from './types';
 
 export type { StorageProvider } from './types';
 
-/**
- * Swapping storage backends is a config change, not a rewrite: implement the
- * `StorageProvider` interface and register it here. `s3` intentionally falls
- * back to local with a warning until the S3 client is wired in (see local.ts
- * note) so the app never hard-crashes on a misconfigured deploy.
- */
 let instance: StorageProvider | null = null;
 
-export function getStorage(): StorageProvider {
-  if (instance) return instance;
+/** False in production until a bucket is configured: files on local disk would vanish. */
+export function uploadsAvailable(): boolean {
+  return env.STORAGE_DRIVER === 's3' || !isProduction;
+}
 
-  switch (env.STORAGE_DRIVER) {
-    case 's3':
-      // eslint-disable-next-line no-console
-      console.warn(
-        '[storage] STORAGE_DRIVER=s3 but the S3 provider is not implemented yet — using local. ' +
-          'Add S3Provider in src/server/storage/s3.ts and register it here.',
-      );
-      instance = new LocalStorageProvider();
-      break;
-    case 'local':
-    default:
-      instance = new LocalStorageProvider();
-  }
+export function getStorage(): StorageProvider {
+  if (!uploadsAvailable()) throw new Error('Image uploads need STORAGE_DRIVER=s3 in production.');
+  instance ??= env.STORAGE_DRIVER === 's3' ? new S3StorageProvider(env) : new LocalStorageProvider();
   return instance;
 }
