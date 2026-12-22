@@ -4,7 +4,7 @@ import { env } from '@/env';
 import { runMaintenance } from '@/server/maintenance';
 
 /**
- * Scheduled every 10 minutes by vercel.json: re-checks unfinished payments,
+ * Scheduled every 15 minutes by vercel.json: re-checks unfinished payments,
  * expires unpaid orders and releases their stock.
  *
  * Vercel sends `Authorization: Bearer $CRON_SECRET`. Without a secret set the

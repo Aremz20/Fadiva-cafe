@@ -5,7 +5,7 @@ type SectionScope = 'SUPERMARKET' | 'CAFE' | 'RESTAURANT';
 
 /**
  * Edge-safe auth config: no database, no Node-only crypto. Used by
- * `middleware.ts` as a first gate. The full config (src/auth.ts) spreads this
+ * `src/middleware.ts` as a first gate. The full config (src/auth.ts) spreads this
  * and adds the Credentials provider plus the database checks.
  *
  * Sessions are stateless JWTs that last one working day.
