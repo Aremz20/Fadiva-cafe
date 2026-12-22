@@ -1,21 +1,21 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { startPayment } from '@/app/(storefront)/checkout/payment/actions';
 import type { PaymentProviderKind } from '@/server/payments/types';
 
 const METHODS: { kind: PaymentProviderKind; name: string; blurb: string }[] = [
-  { kind: 'OPAY', name: 'OPay', blurb: 'Card, bank transfer, OPay wallet' },
-  { kind: 'MONNIFY', name: 'Moniepoint', blurb: 'Card, bank transfer, USSD' },
+  { kind: 'OPAY', name: 'OPay', blurb: 'Card, bank transfer or OPay wallet' },
+  { kind: 'MONNIFY', name: 'Moniepoint', blurb: 'Card, bank transfer or USSD' },
 ];
 
 export function PaymentMethodPicker({
-  orderNumber,
+  token,
   available,
   mocked,
 }: {
-  orderNumber: string;
+  token: string;
   available: PaymentProviderKind[];
   mocked: boolean;
 }) {
@@ -25,51 +25,55 @@ export function PaymentMethodPicker({
   async function choose(kind: PaymentProviderKind) {
     setError(null);
     setPending(kind);
-    const result = await startPayment(orderNumber, kind);
-    if (!result.ok) {
+    try {
+      const result = await startPayment(token, kind);
+      if (result.ok) {
+        window.location.assign(result.url);
+        return; // stay in the loading state until the provider's page opens
+      }
       setError(result.error);
-      setPending(null);
-      return;
+    } catch {
+      setError('Your connection dropped. You have not been charged. Please try again.');
     }
-    window.location.href = result.checkoutUrl;
+    setPending(null);
   }
 
   return (
     <div>
       {mocked && (
         <p className="mb-4 rounded-card border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
-          Simulated payments are on (<code>PAYMENTS_MOCK=1</code>). You&apos;ll land on a test
-          checkout page — no real money moves. Set real sandbox credentials and unset the flag to
-          use live OPay / Monnify sandboxes.
+          Test mode: payments are simulated on this computer and no money moves.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        {METHODS.map((m) => {
-          const enabled = available.includes(m.kind);
-          return (
-            <button
-              key={m.kind}
-              type="button"
-              disabled={!enabled || pending !== null}
-              onClick={() => choose(m.kind)}
-              className={`rounded-card border p-4 text-left transition-colors ${
-                enabled
-                  ? 'border-border hover:border-accent'
-                  : 'border-border opacity-40'
-              }`}
-            >
-              <span className="flex items-center gap-2 font-medium">
-                {pending === m.kind && <Loader2 className="h-4 w-4 animate-spin" />}
-                {m.name}
+        {METHODS.filter((m) => available.includes(m.kind)).map((m) => (
+          <button
+            key={m.kind}
+            type="button"
+            disabled={pending !== null}
+            aria-busy={pending === m.kind}
+            onClick={() => choose(m.kind)}
+            className="flex min-h-[72px] items-center justify-between gap-3 rounded-card border border-border p-4 text-left transition-colors hover:border-accent disabled:cursor-wait disabled:opacity-60"
+          >
+            <span>
+              <span className="block font-medium">{m.name}</span>
+              <span className="mt-0.5 block text-sm text-muted">
+                {pending === m.kind ? 'Opening secure payment page…' : m.blurb}
               </span>
-              <span className="mt-1 block text-xs text-muted">
-                {enabled ? m.blurb : 'Not configured'}
-              </span>
-            </button>
-          );
-        })}
+            </span>
+            {pending === m.kind ? (
+              <Loader2 className="h-5 w-5 shrink-0 animate-spin text-accent" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+            )}
+          </button>
+        ))}
       </div>
-      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-4 rounded-card border border-danger/40 bg-danger/10 p-3 text-sm">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

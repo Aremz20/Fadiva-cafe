@@ -17,54 +17,38 @@ interface SummaryOrder {
   }[];
 }
 
-export function OrderSummaryCard({ order }: { order: SummaryOrder }) {
+export function OrderSummaryCard({ order, totalLabel = 'Total' }: { order: SummaryOrder; totalLabel?: string }) {
   return (
-    <Card className="p-5">
-      <h2 className="text-lg">Order {order.orderNumber}</h2>
-      <ul className="mt-4 divide-y divide-border">
+    <Card className="h-fit p-4 sm:p-5">
+      <h2 className="text-lg">Your items</h2>
+      <ul className="mt-3 divide-y divide-border">
         {order.items.map((item) => {
-          const opts = Array.isArray(item.selectedOptions)
-            ? (item.selectedOptions as { valueLabel: string }[])
-            : [];
+          const opts = Array.isArray(item.selectedOptions) ? (item.selectedOptions as { valueLabel: string }[]) : [];
           return (
-            <li key={item.id} className="flex justify-between py-2 text-sm">
+            <li key={item.id} className="flex justify-between gap-4 py-2 text-sm">
               <span>
                 {item.quantity} × {item.nameSnapshot}
-                {opts.length > 0 && (
-                  <span className="block text-xs text-muted">
-                    {opts.map((o) => o.valueLabel).join(', ')}
-                  </span>
-                )}
+                {opts.length > 0 && <span className="block text-muted">{opts.map((o) => o.valueLabel).join(', ')}</span>}
               </span>
               <span className="tabular-nums">{formatNaira(item.lineTotalKobo)}</span>
             </li>
           );
         })}
       </ul>
-      <dl className="mt-4 space-y-1.5 border-t border-border pt-3 text-sm">
+      <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-sm">
         <Row label="Subtotal" value={order.subtotalKobo} muted />
         {order.packagingFeeKobo > 0 && <Row label="Packaging fee" value={order.packagingFeeKobo} muted />}
         {order.deliveryFeeKobo > 0 && <Row label="Delivery fee" value={order.deliveryFeeKobo} muted />}
         {order.discountKobo > 0 && <Row label="Discount" value={-order.discountKobo} muted />}
-        <Row label="Total" value={order.totalKobo} className="border-t border-border pt-2 text-base font-semibold" />
+        <Row label={totalLabel} value={order.totalKobo} className="border-t border-border pt-2 text-base font-semibold" />
       </dl>
     </Card>
   );
 }
 
-function Row({
-  label,
-  value,
-  muted,
-  className,
-}: {
-  label: string;
-  value: number;
-  muted?: boolean;
-  className?: string;
-}) {
+function Row({ label, value, muted, className }: { label: string; value: number; muted?: boolean; className?: string }) {
   return (
-    <div className={`flex justify-between ${muted ? 'text-muted' : ''} ${className ?? ''}`}>
+    <div className={`flex justify-between gap-4 ${muted ? 'text-muted' : ''} ${className ?? ''}`}>
       <dt>{label}</dt>
       <dd className="tabular-nums">{formatNaira(value)}</dd>
     </div>

@@ -59,7 +59,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
       <input
         ref={ref}
         className={cn(
-          'h-11 w-full rounded-card border border-border bg-surface px-3 text-sm text-foreground placeholder:text-muted focus-visible:border-accent',
+          'h-11 w-full rounded-card border border-border bg-surface px-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger sm:text-sm',
           className,
         )}
         {...props}
@@ -76,7 +76,7 @@ export const Select = React.forwardRef<
     <select
       ref={ref}
       className={cn(
-        'h-11 w-full rounded-card border border-border bg-surface px-3 text-sm text-foreground focus-visible:border-accent',
+        'h-11 w-full rounded-card border border-border bg-surface px-3 text-base text-foreground focus-visible:border-accent aria-[invalid=true]:border-danger sm:text-sm',
         className,
       )}
       {...props}
@@ -92,7 +92,7 @@ export const Textarea = React.forwardRef<
     <textarea
       ref={ref}
       className={cn(
-        'w-full rounded-card border border-border bg-surface p-3 text-sm text-foreground placeholder:text-muted focus-visible:border-accent',
+        'w-full rounded-card border border-border bg-surface p-3 text-base text-foreground placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger sm:text-sm',
         className,
       )}
       {...props}
@@ -104,7 +104,11 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn('mb-1.5 block text-sm font-medium text-foreground/90', className)} {...props} />;
 }
 
-export function FieldError({ children }: { children?: React.ReactNode }) {
+export function FieldError({ children, id }: { children?: React.ReactNode; id?: string }) {
   if (!children) return null;
-  return <p className="mt-1 text-xs text-danger">{children}</p>;
+  return (
+    <p id={id} role="alert" className="mt-1.5 text-sm text-danger">
+      {children}
+    </p>
+  );
 }

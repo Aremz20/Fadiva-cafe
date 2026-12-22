@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { cn } from '@/lib/cn';
+import { isUsableImageUrl } from '@/lib/image-url';
 import type { SectionSlug } from '@/lib/sections';
 
 /**
@@ -286,7 +287,8 @@ export function ProductImage({
   sizes = '(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw',
   priority = false,
 }: ProductArtProps & { imageUrl?: string | null; sizes?: string; priority?: boolean }) {
-  if (imageUrl) {
+  // An address next/image wasn't set up for would crash the page, so fall back.
+  if (imageUrl && isUsableImageUrl(imageUrl)) {
     return (
       <div className={cn('relative aspect-square w-full overflow-hidden rounded-card bg-surface-3', className)}>
         <Image

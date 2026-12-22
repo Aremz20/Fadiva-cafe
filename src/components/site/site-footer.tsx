@@ -1,53 +1,63 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
+import { inBusinessTz } from '@/lib/business-time';
+import { realOrNull } from '@/lib/placeholder';
 import { SECTION_META, SECTION_SLUGS } from '@/lib/sections';
+import { getDisplaySettings } from '@/server/settings';
 
-export function SiteFooter() {
+const HELP = [
+  { href: '/track', label: 'Track your order' },
+  { href: '/delivery', label: 'Delivery and pickup' },
+  { href: '/refunds', label: 'Refunds and cancellations' },
+  { href: '/contact', label: 'Contact us' },
+];
+const LEGAL = [
+  { href: '/privacy', label: 'Privacy policy' },
+  { href: '/terms', label: 'Terms and conditions' },
+  { href: '/privacy#cookies', label: 'Cookies' },
+  { href: '/login', label: 'Staff sign in' },
+];
+
+export async function SiteFooter() {
+  const s = await getDisplaySettings();
+  const details = [realOrNull(s.addressText), realOrNull(s.openingHoursText), realOrNull(s.supportPhone)].filter(Boolean);
   return (
-    <footer className="mt-24 border-t border-border/70 bg-surface-2">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
+    <footer className="mt-16 border-t border-border/70 bg-surface-2 sm:mt-24">
+      <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="col-span-2 lg:col-span-1">
           <Logo />
           <p className="mt-4 max-w-xs text-sm text-muted">
-            A supermarket, café and restaurant under one roof. Order for delivery or pickup.
+            A supermarket, café and restaurant under one roof. Order from all three in one cart, for delivery or pickup.
           </p>
+          {details.map((d) => (
+            <p key={d} className="mt-2 max-w-xs text-sm text-muted">{d}</p>
+          ))}
         </div>
-
-        <div>
-          <h3 className="eyebrow mb-3 normal-case">Shop</h3>
-          <ul className="space-y-2 text-sm text-foreground/80">
-            {SECTION_SLUGS.map((slug) => (
-              <li key={slug}>
-                <Link href={`/${slug}`} className="hover:text-accent">
-                  {SECTION_META[slug].label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <h3 className="eyebrow mb-3 normal-case">Help</h3>
-          <ul className="space-y-2 text-sm text-foreground/80">
-            <li><Link href="/track" className="hover:text-accent">Track your order</Link></li>
-            <li><Link href="/cart" className="hover:text-accent">Cart</Link></li>
-            <li><Link href="/login" className="hover:text-accent">Staff sign in</Link></li>
-          </ul>
-        </div>
-
-        <div>
-          <h3 className="eyebrow mb-3 normal-case">Good to know</h3>
-          <p className="text-sm text-muted">
-            Prices are subject to change. A flat packaging fee applies to food orders.
-          </p>
-        </div>
+        <FooterList title="Shop" links={SECTION_SLUGS.map((slug) => ({ href: `/${slug}`, label: SECTION_META[slug].label }))} />
+        <FooterList title="Help" links={HELP} />
+        <FooterList title="About" links={LEGAL} />
       </div>
       <div className="border-t border-border/70">
-        <div className="container-page flex flex-col items-center justify-between gap-2 py-6 text-xs text-muted sm:flex-row">
-          <span>© {new Date().getFullYear()} Fadiva. All rights reserved.</span>
-          <span>Paystack-free · Pay with OPay or Moniepoint</span>
+        <div className="container-page flex flex-col gap-2 py-6 text-sm text-muted sm:flex-row sm:justify-between">
+          <span>© {inBusinessTz().getFullYear()} {s.legalName || s.businessName}</span>
+          <span>Pay securely with OPay or Moniepoint</span>
         </div>
       </div>
     </footer>
+  );
+}
+
+function FooterList({ title, links }: { title: string; links: { href: string; label: string }[] }) {
+  return (
+    <div>
+      <h2 className="text-sm text-accent">{title}</h2>
+      <ul className="mt-2 text-sm text-foreground/80">
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} className="inline-flex min-h-10 items-center hover:text-accent">{l.label}</Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

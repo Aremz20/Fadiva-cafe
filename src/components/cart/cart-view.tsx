@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CartNotices } from '@/components/cart/cart-notices';
+import { useCartRefresh } from '@/components/cart/use-cart-refresh';
 import { ProductImage } from '@/components/brand/product-art';
 import { QuantityStepper } from '@/components/catalog/quantity-stepper';
 import { buttonClass } from '@/components/ui/button';
@@ -18,19 +19,19 @@ import { SECTION_META, SECTION_SLUGS, isFoodSection } from '@/lib/sections';
 
 export function CartView() {
   const { lines, setQuantity, removeLine } = useCart();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const { ready, notices, dismiss } = useCartRefresh();
 
-  if (!mounted) return <div className="py-20 text-center text-muted">Loading your cart…</div>;
+  if (!ready) return <div className="py-20 text-center text-muted">Loading your cart…</div>;
 
   if (lines.length === 0) {
     return (
-      <div className="rounded-card border border-border bg-surface-2 p-12 text-center">
-        <p className="text-lg">Your cart is empty</p>
-        <p className="mt-1 text-sm text-muted">Add items from any section — they share one checkout.</p>
-        <div className="mt-6 flex justify-center gap-3">
+      <div className="rounded-card border border-border bg-surface-2 px-6 py-12 text-center">
+        <CartNotices notices={notices} onDismiss={dismiss} />
+        <p className="mt-2 text-lg">Your cart is empty</p>
+        <p className="mt-1 text-sm text-muted">Add items from any section. They share one checkout.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           {SECTION_SLUGS.map((s) => (
-            <Link key={s} href={`/${s}`} className={buttonClass({ variant: 'outline', size: 'sm' })}>
+            <Link key={s} href={`/${s}`} className={buttonClass({ variant: 'outline' })}>
               {SECTION_META[s].label}
             </Link>
           ))}
@@ -46,6 +47,7 @@ export function CartView() {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
       <div className="space-y-8">
+        <CartNotices notices={notices} onDismiss={dismiss} />
         {SECTION_SLUGS.filter((s) => lines.some((l) => l.section === s)).map((s) => (
           <section key={s}>
             <div className="flex items-baseline justify-between">
@@ -56,8 +58,8 @@ export function CartView() {
               {lines
                 .filter((l) => l.section === s)
                 .map((line) => (
-                  <Card key={line.key} className="flex gap-4 p-3">
-                    <Link href={`/${line.section}/${line.slug}`} className="w-20 shrink-0">
+                  <Card key={line.key} className="flex gap-3 p-3 sm:gap-4">
+                    <Link href={`/${line.section}/${line.slug}`} className="w-20 shrink-0" tabIndex={-1} aria-hidden="true">
                       <ProductImage
                         name={line.name}
                         section={line.section}
@@ -89,14 +91,16 @@ export function CartView() {
                         <QuantityStepper
                           value={line.quantity}
                           onChange={(q) => setQuantity(line.key, q)}
+                          label={line.name}
                           max={line.maxQuantity}
                         />
                         <button
                           type="button"
                           onClick={() => removeLine(line.key)}
-                          className="inline-flex items-center gap-1 text-xs text-muted hover:text-danger"
+                          aria-label={`Remove ${line.name}`}
+                          className="-mr-2 inline-flex h-11 items-center gap-1.5 rounded-card px-2 text-sm text-muted hover:text-danger"
                         >
-                          <Trash2 className="h-3.5 w-3.5" /> Remove
+                          <Trash2 className="h-4 w-4" /> Remove
                         </button>
                       </div>
                     </div>
@@ -123,8 +127,7 @@ export function CartView() {
             </div>
           </dl>
           <p className="mt-3 text-xs text-muted">
-            Packaging {hasFood ? '' : '(food orders only) '}and delivery fees are calculated at
-            checkout. Prices are subject to change.
+            {hasFood ? 'A packaging fee for food and any delivery fee are' : 'Any delivery fee is'} added at checkout.
           </p>
           <Link href="/checkout" className={buttonClass({ size: 'lg', className: 'mt-5 w-full' })}>
             Checkout

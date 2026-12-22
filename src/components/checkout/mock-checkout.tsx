@@ -28,6 +28,9 @@ export function MockCheckout({
       <Button variant="outline" className="w-full" disabled={pending} onClick={() => decide('fail')}>
         Simulate failed payment
       </Button>
+      <Button variant="outline" className="w-full" disabled={pending} onClick={() => decide('underpay')}>
+        Simulate wrong amount
+      </Button>
       <Button variant="ghost" className="w-full" disabled={pending} onClick={() => decide('abandon')}>
         Abandon
       </Button>

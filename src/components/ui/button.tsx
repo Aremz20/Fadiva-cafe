@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cn } from '@/lib/cn';
 
 const variants = {
-  primary: 'bg-accent text-accent-fg hover:bg-gold-300 active:bg-gold-500',
+  primary: 'bg-accent text-accent-fg hover:bg-accent/85',
   outline: 'border border-accent/60 text-accent hover:bg-accent/10',
   ghost: 'text-foreground/80 hover:bg-surface-3 hover:text-foreground',
   danger: 'bg-danger text-white hover:opacity-90',

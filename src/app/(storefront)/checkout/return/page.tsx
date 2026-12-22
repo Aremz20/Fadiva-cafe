@@ -1,81 +1,45 @@
-import Link from 'next/link';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { Clock, XCircle } from 'lucide-react';
-import { Card } from '@/components/ui/primitives';
-import { confirmPaymentByReference } from '@/server/payments/service';
+import { prisma } from '@/lib/prisma';
+import { confirmPaymentByReference, errorText } from '@/server/payments/service';
 import type { PaymentProviderKind } from '@/server/payments/types';
+import { limits } from '@/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+export const metadata: Metadata = { title: 'Checking your payment', robots: { index: false } };
 
 /**
  * Where the provider's hosted checkout sends the browser back to. The redirect
- * is NEVER trusted on its own — we call the server-side verify here (idempotent
- * with the webhook) and act on its result.
+ * proves nothing: we ask the provider's API ourselves (idempotent with the
+ * webhook), then show the customer their order page, which says where things
+ * stand and refreshes itself while a payment is still being confirmed.
+ *
+ * Some providers add their own parameters, or a second `ref`; use the first.
  */
 export default async function PaymentReturnPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string }>;
+  searchParams: Promise<{ ref?: string | string[] }>;
 }) {
   const { ref } = await searchParams;
-  if (!ref) redirect('/');
+  const reference = (Array.isArray(ref) ? ref[0] : ref)?.trim();
+  if (!reference || reference.length > 100) redirect('/track');
 
-  // Reference format: FDV-<orderNumber>-<PROVIDER>
-  const kind: PaymentProviderKind = ref.toUpperCase().endsWith('-MONNIFY') ? 'MONNIFY' : 'OPAY';
+  const transaction = await prisma.paymentTransaction.findFirst({
+    where: { providerReference: reference, provider: { not: 'MANUAL' } },
+    select: { provider: true, order: { select: { accessToken: true } } },
+  });
+  if (!transaction) redirect('/track');
 
-  const result = await confirmPaymentByReference(kind, ref).catch(() => ({
-    outcome: 'pending' as const,
-    orderNumber: undefined,
-  }));
-
-  if ((result.outcome === 'paid' || result.outcome === 'already_paid') && result.orderNumber) {
-    redirect(`/checkout/confirmation/${result.orderNumber}`);
+  let outcome = 'pending';
+  if ((await limits.paymentReturn(reference)).ok) {
+    try {
+      ({ outcome } = await confirmPaymentByReference(transaction.provider as PaymentProviderKind, reference));
+    } catch (err) {
+      console.error('[payment] return check failed', errorText(err)); // webhook or reconciliation will finish it
+    }
   }
-
-  const retryHref = result.orderNumber
-    ? `/checkout/payment/${result.orderNumber}`
-    : '/cart';
-
-  return (
-    <div className="container-page flex min-h-[60vh] items-center justify-center py-12">
-      <Card className="w-full max-w-md p-6 text-center">
-        {result.outcome === 'pending' ? (
-          <>
-            <Clock className="mx-auto h-10 w-10 text-warning" />
-            <h1 className="mt-3 text-xl">Payment still processing</h1>
-            <p className="mt-2 text-sm text-muted">
-              We haven&apos;t had final confirmation from the provider yet. This page updates once
-              the payment webhook arrives — you can safely close this and check your order status
-              shortly.
-            </p>
-          </>
-        ) : result.outcome === 'amount_mismatch' ? (
-          <>
-            <XCircle className="mx-auto h-10 w-10 text-danger" />
-            <h1 className="mt-3 text-xl">Amount mismatch</h1>
-            <p className="mt-2 text-sm text-muted">
-              The amount confirmed didn&apos;t match your order total, so we haven&apos;t marked it
-              paid. Our team has been notified. Please contact support.
-            </p>
-          </>
-        ) : (
-          <>
-            <XCircle className="mx-auto h-10 w-10 text-danger" />
-            <h1 className="mt-3 text-xl">Payment not completed</h1>
-            <p className="mt-2 text-sm text-muted">
-              The payment didn&apos;t go through. Your order is still saved — you can try again.
-            </p>
-          </>
-        )}
-        <div className="mt-5 flex justify-center gap-3">
-          <Link href={retryHref} className="text-sm text-accent hover:underline">
-            {result.outcome === 'pending' ? 'Check order' : 'Try again'}
-          </Link>
-          <Link href="/" className="text-sm text-muted hover:text-foreground">
-            Home
-          </Link>
-        </div>
-      </Card>
-    </div>
-  );
+  const page = `/order/${transaction.order.accessToken}`;
+  redirect(outcome === 'pending' ? `${page}?checking=1` : outcome === 'failed' ? `${page}?failed=1` : page);
 }

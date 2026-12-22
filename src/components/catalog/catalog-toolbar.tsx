@@ -20,6 +20,9 @@ export function CatalogToolbar({ categories }: { categories: Category[] }) {
   const [query, setQuery] = useState(params.get('q') ?? '');
 
   useEffect(() => {
+    // Nothing typed, nothing to do. Replacing the address anyway would cancel a
+    // tap on a product made just after the page opened.
+    if (query === (params.get('q') ?? '')) return;
     const handle = setTimeout(() => {
       const next = new URLSearchParams(Array.from(params.entries()));
       if (query) next.set('q', query);
@@ -48,11 +51,14 @@ export function CatalogToolbar({ categories }: { categories: Category[] }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search this section…"
-          className="h-11 w-full rounded-card border border-border bg-surface pl-9 pr-3 text-sm placeholder:text-muted focus-visible:border-accent"
+          aria-label="Search this section"
+          maxLength={80}
+          className="h-11 w-full rounded-card border border-border bg-surface pl-9 pr-3 text-base placeholder:text-muted focus-visible:border-accent sm:text-sm"
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      {/* One swipeable row on phones, so products aren't pushed off the screen. */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Categories">
         <Chip active={!activeCategory} onClick={() => setCategory('')}>
           All
         </Chip>
@@ -79,8 +85,9 @@ function Chip({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        'rounded-full border px-3.5 py-1.5 text-sm transition-colors',
+        'min-h-10 shrink-0 rounded-full border px-4 text-sm transition-colors',
         active
           ? 'border-accent bg-accent/15 text-accent'
           : 'border-border text-foreground/70 hover:border-accent/50 hover:text-foreground',

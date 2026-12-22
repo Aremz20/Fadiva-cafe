@@ -14,17 +14,18 @@ export interface ProductCardData {
   priceKobo: number;
   packSize: string | null;
   hasOptions: boolean;
-  trackInventory: boolean;
-  stockOnHand: number;
+  /** Units left to sell, or null when stock isn't tracked. */
+  available: number | null;
 }
 
 export function ProductCard({ section, product }: { section: SectionSlug; product: ProductCardData }) {
-  const soldOut = product.trackInventory && product.stockOnHand <= 0;
+  const soldOut = product.available === 0;
+  const runningLow = product.available != null && product.available > 0 && product.available <= 5;
   const href = `/${section}/${product.slug}`;
 
   return (
     <Card className="flex flex-col overflow-hidden">
-      <Link href={href} className="block">
+      <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
         <div className="relative">
           <ProductImage
             name={product.name}
@@ -40,7 +41,7 @@ export function ProductCard({ section, product }: { section: SectionSlug; produc
           )}
         </div>
       </Link>
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         <Link href={href}>
           <h3 className="text-base font-medium leading-snug hover:text-accent">{product.name}</h3>
         </Link>
@@ -50,19 +51,19 @@ export function ProductCard({ section, product }: { section: SectionSlug; produc
         {product.description && (
           <p className="mt-1.5 line-clamp-2 text-sm text-muted">{product.description}</p>
         )}
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
           <Price kobo={product.priceKobo} className="font-medium" />
-          {product.trackInventory && product.stockOnHand > 0 && product.stockOnHand <= 5 && (
-            <Badge tone="warning">{product.stockOnHand} left</Badge>
+          {runningLow && (
+            <Badge tone="warning">{product.available} left</Badge>
           )}
         </div>
         <div className="mt-3">
           {product.hasOptions ? (
             <Link
               href={href}
-              className="inline-flex h-9 w-full items-center justify-center rounded-card border border-accent/60 text-sm font-medium text-accent hover:bg-accent/10"
+              className="inline-flex h-11 w-full items-center justify-center rounded-card border border-accent/60 text-sm font-medium text-accent hover:bg-accent/10"
             >
-              Choose options
+              Choose options<span className="sr-only"> for {product.name}</span>
             </Link>
           ) : (
             <QuickAddButton
@@ -73,7 +74,7 @@ export function ProductCard({ section, product }: { section: SectionSlug; produc
                 name: product.name,
                 priceKobo: product.priceKobo,
                 imageUrl: product.imageUrl,
-                maxQuantity: product.trackInventory ? product.stockOnHand : undefined,
+                maxQuantity: product.available ?? undefined,
               }}
               disabled={soldOut}
             />
