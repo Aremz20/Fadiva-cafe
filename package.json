@@ -24,38 +24,42 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@auth/prisma-adapter": "^2.7.4",
-    "@prisma/client": "^6.2.1",
+    "@date-fns/tz": "^1.5.0",
+    "@prisma/client": "^6.19.3",
+    "@sentry/nextjs": "^11.29.0",
+    "aws4fetch": "^1.0.20",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.469.0",
-    "next": "^15.1.4",
-    "next-auth": "5.0.0-beta.25",
+    "next": "^15.5.31",
+    "next-auth": "^5.0.0-beta.32",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^2.15.0",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^2.6.0",
-    "zod": "^3.24.1",
+    "zod": "^4.6.7",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.4",
     "@types/react-dom": "^19.0.2",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^15.1.4",
-    "postcss": "^8.4.49",
+    "eslint-config-next": "^15.5.31",
+    "postcss": "^8.5.35",
     "prettier": "^3.4.2",
     "prettier-plugin-tailwindcss": "^0.6.9",
-    "prisma": "^6.2.1",
+    "prisma": "^6.19.3",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20"
@@ -67,5 +71,13 @@
     "esbuild@0.28.2": true,
     "esbuild@0.21.5": true,
     "unrs-resolver@1.12.2": true
+  },
+  "overrides": {
+    "postcss": "$postcss",
+    "sharp": "$sharp",
+    "@prisma/config": {
+      "effect": "^3.22.1",
+      "deepmerge-ts": "^8.0.0"
+    }
   }
 }
