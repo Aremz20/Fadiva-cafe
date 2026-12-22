@@ -2,18 +2,18 @@
 
 Last reviewed: 22 December 2026.
 
-**Verdict: the software is ready for a staging deployment and real sandbox testing. It is not ready to take real money until the gates below are passed.** Nothing has been deployed and no live credential has been used.
+**Verdict: deployed for testing at https://fadiva-cafe.vercel.app, on the developer's own Vercel (free plan). It is not ready to take real money until the gates below are passed.** The test site has no payment keys and no live credential has been used. It moves to the company's Vercel before launch.
 
 ## Gates before real customers
 
 | # | Gate | Who | State |
 |---|---|---|---|
-| 1 | GitHub access so the branch can be pushed and reviewed | Owner | Waiting |
-| 2 | Hosting, database, storage and email accounts created | Owner (costs money) | Waiting |
-| 3 | Staging deployment passes the smoke checklist in [DEPLOYMENT.md](DEPLOYMENT.md) | Developer | Blocked by 1, 2 |
+| 1 | Code pushed, tested on GitHub and merged | Developer | **Done**, 22 December 2026 |
+| 2 | Hosting, database, storage and email accounts created | Owner (costs money) | Test hosting and database exist. Company accounts waiting |
+| 3 | Staging deployment passes the smoke checklist in [DEPLOYMENT.md](DEPLOYMENT.md) | Developer | Started. Needs an administrator, products, a WhatsApp number and R2 |
 | 4 | Real **sandbox** payments through OPay and Monnify: success, failure, abandoned, wrong amount, webhook, refund | Developer, with the owner's sandbox keys | Blocked by 3 |
 | 5 | Placeholder catalogue, prices, address, hours and contacts replaced | Owner | Waiting |
-| 6 | Policy pages reviewed, ideally by a Nigerian lawyer | Owner | Waiting |
+| 6 | Policy pages reviewed by a lawyer, and their blanks filled in | Owner | Reviewed, as reported on 22 December 2026. Blanks waiting for the owner's answers |
 | 7 | Owner signs off the sandbox results in writing | Owner | Blocked by 4 |
 | 8 | One small live payment per provider, checked to the kobo and refunded | Owner and developer | Blocked by 7 |
 
@@ -62,6 +62,6 @@ These have a working default. Changing them is quick.
 
 - Any payment through the real OPay or Monnify sandbox. The code follows their published documentation, and OPay's published signature example is one of the tests. **Treat both as unproven until gate 4.**
 - Real delivery by Resend or Termii, and real uploads to Cloudflare R2. No accounts exist yet. Requests are tested against stand-ins.
-- Vercel itself: the deployment, the 15-minute schedule and the CI workflow have not run.
+- The 15-minute schedule on Vercel. The deployment and the CI workflow have both run successfully.
 - Real phones, Safari and Firefox. Testing used Chrome at phone and desktop sizes.
 - Load testing.

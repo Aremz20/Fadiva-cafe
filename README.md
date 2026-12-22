@@ -10,7 +10,7 @@ Next.js 15 · React 19 · TypeScript · Tailwind · PostgreSQL · Prisma 6 · Au
 
 ## Run it on your computer
 
-You need Node.js 20 or newer and PostgreSQL 14 or newer.
+You need Node.js 22 and PostgreSQL 14 or newer.
 
 ```bash
 docker run --name fadiva-pg -e POSTGRES_USER=fadiva -e POSTGRES_PASSWORD=fadiva \

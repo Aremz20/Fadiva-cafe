@@ -29,5 +29,5 @@ Checked by hand on a production build: security headers, launch from an empty da
 ## Not covered
 
 - Real OPay, Monnify, Resend, Termii and R2.
-- Vercel, its scheduler, and the CI workflow itself (it has not run on GitHub yet).
+- Vercel's scheduler.
 - Safari, Firefox and physical phones. Screen readers by hand. Load.

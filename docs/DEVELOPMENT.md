@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js ≥ 20 (built on Node 26 / npm 11), npm (lockfile: `package-lock.json` — use npm, not pnpm/yarn)
+- Node.js 22 (the version tests and hosting use), npm (lockfile: `package-lock.json` — use npm, not pnpm/yarn)
 - PostgreSQL 14+ (built against 16)
 - macOS/Linux shell. (Original machine: macOS, project path **contains a space** — quote paths.)
 

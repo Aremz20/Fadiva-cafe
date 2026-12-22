@@ -10,7 +10,7 @@ A Nigerian business that runs **a supermarket, a café and a restaurant under on
 - Staff/admins use a role-gated `/admin` to manage orders, catalog, stock, payments reconciliation, reports, staff and settings.
 - Currency is **Naira (₦)**. Brand: dark charcoal + gold (`#c9973a`), serif display headings + clean sans body. Logo: gold shopping-cart-plus-fork.
 
-Stage: **hardened and tested on a local stack with simulated payments; NOT deployed, NOT live.** Payments have never been exercised against real OPay/Monnify accounts. See `docs/PRODUCTION_READINESS.md` and `docs/KNOWN_ISSUES.md`.
+Stage: **hardened and tested on a local stack with simulated payments; a TEST deployment runs at fadiva-cafe.vercel.app; NOT live.** Payments have never been exercised against real OPay/Monnify accounts. See `docs/PRODUCTION_READINESS.md` and `docs/KNOWN_ISSUES.md`.
 
 ## Stack
 

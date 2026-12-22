@@ -4,7 +4,7 @@
 
 ## Where things stand
 
-The site and dashboard are complete and tested on a local stack with simulated payments. **Nothing is deployed, no live credential was used, and OPay and Monnify are still untested against their real sandboxes.** What remains needs accounts, keys and content from the owner.
+The site and dashboard are complete and tested on a local stack with simulated payments. **A test copy runs at https://fadiva-cafe.vercel.app. No live credential was used, and OPay and Monnify are still untested against their real sandboxes.** What remains needs accounts, keys and content from the owner.
 
 ## What changed
 

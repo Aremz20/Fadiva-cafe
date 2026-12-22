@@ -68,7 +68,7 @@
     "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "allowScripts": {
     "prisma@6.19.3": true,

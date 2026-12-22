@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mergeRefreshed } from '@/components/cart/use-cart-refresh';
 import { clampQty, makeLineKey, withKey, type CartLine } from '@/lib/cart-store';
 import { checkoutSchema } from '@/lib/checkout-schema';
@@ -192,5 +192,20 @@ describe('photos', () => {
   it('get storage names that cannot climb out of their folder', () => {
     expect(objectKey('../../etc', '../../passwd.webp')).toMatch(/^\.?-?.*etc\/[0-9a-f-]{36}-passwd\.webp$/);
     expect(objectKey('products/cafe', 'My Photo (1).webp')).not.toMatch(/\.\.|\s|\(/);
+  });
+});
+
+describe('search engines', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const rulesFor = async (url: string, vercelEnv = 'production') => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', url);
+    vi.stubEnv('VERCEL_ENV', vercelEnv);
+    return (await import('@/app/robots')).default().rules;
+  };
+
+  it('may index the shop on its own domain, and nothing else', async () => {
+    expect(await rulesFor('https://shop.example')).toMatchObject({ allow: '/' });
+    expect(await rulesFor('https://fadiva-cafe.vercel.app')).toEqual({ userAgent: '*', disallow: '/' });
+    expect(await rulesFor('https://shop.example', 'preview')).toEqual({ userAgent: '*', disallow: '/' });
   });
 });
