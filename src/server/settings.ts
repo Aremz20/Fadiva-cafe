@@ -12,11 +12,17 @@ export interface EffectiveSettings {
   supportEmail: string;
   supportPhone: string;
   addressText: string;
+  openingHoursText: string;
+  legalName: string;
   packagingFeeKobo: number;
   deliveryFeeFlatKobo: number;
   deliveryEnabled: boolean;
   pickupEnabled: boolean;
+  deliveryEstimateText: string;
   pricesSubjectToChangeNote: string;
+  orderAlertEmails: string;
+  whatsappCheckoutEnabled: boolean;
+  manualPaymentsEnabled: boolean;
 }
 
 const DEFAULTS: EffectiveSettings = {
@@ -25,27 +31,31 @@ const DEFAULTS: EffectiveSettings = {
   supportEmail: 'hello@fadiva.example',
   supportPhone: '',
   addressText: '',
+  openingHoursText: '',
+  legalName: '',
   packagingFeeKobo: 20000,
   deliveryFeeFlatKobo: 150000,
   deliveryEnabled: true,
   pickupEnabled: true,
-  pricesSubjectToChangeNote:
-    'Prices are subject to change. A flat packaging fee applies to food orders.',
+  deliveryEstimateText: 'Typically 45–90 minutes after payment is confirmed, during opening hours.',
+  pricesSubjectToChangeNote: 'Prices are subject to change. A flat packaging fee applies to food orders.',
+  orderAlertEmails: '',
+  whatsappCheckoutEnabled: true,
+  manualPaymentsEnabled: false,
 };
 
 export async function getSettings(): Promise<EffectiveSettings> {
-  const row = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } }).catch(() => null);
+  const row = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } });
   if (!row) return DEFAULTS;
-  return {
-    businessName: row.businessName,
-    tagline: row.tagline,
-    supportEmail: row.supportEmail,
-    supportPhone: row.supportPhone,
-    addressText: row.addressText,
-    packagingFeeKobo: row.packagingFeeKobo,
-    deliveryFeeFlatKobo: row.deliveryFeeFlatKobo,
-    deliveryEnabled: row.deliveryEnabled,
-    pickupEnabled: row.pickupEnabled,
-    pricesSubjectToChangeNote: row.pricesSubjectToChangeNote,
-  };
+  return Object.fromEntries(
+    (Object.keys(DEFAULTS) as (keyof EffectiveSettings)[]).map((key) => [key, row[key]]),
+  ) as unknown as EffectiveSettings;
+}
+
+/**
+ * For the site chrome (footer, legal pages): a database hiccup should not take
+ * down a page that only wants a phone number. Never use this for money.
+ */
+export async function getDisplaySettings(): Promise<EffectiveSettings> {
+  return getSettings().catch(() => DEFAULTS);
 }

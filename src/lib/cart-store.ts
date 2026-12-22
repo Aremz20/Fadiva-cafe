@@ -24,11 +24,14 @@ export interface CartLine {
   optionsTotalKobo: number; // per unit
   selectedOptions: CartSelectedOption[];
   quantity: number;
-  /** For supermarket lines that cap at stock-on-hand. */
+  /** For lines that cap at the stock left. */
   maxQuantity?: number;
 }
 
-export function makeLineKey(productId: string, options: CartSelectedOption[]): string {
+/** The checkout server accepts at most this many of one line. */
+export const MAX_LINE_QUANTITY = 99;
+
+export function makeLineKey(productId: string, options: readonly Pick<CartSelectedOption, 'valueId'>[]): string {
   const ids = options
     .map((o) => o.valueId)
     .sort()
@@ -36,12 +39,29 @@ export function makeLineKey(productId: string, options: CartSelectedOption[]): s
   return ids ? `${productId}::${ids}` : productId;
 }
 
+type NewLine = Omit<CartLine, 'key'>;
+
 interface CartState {
   lines: CartLine[];
-  addLine: (line: Omit<CartLine, 'key'> & { key?: string }) => void;
+  addLine: (line: NewLine) => void;
   setQuantity: (key: string, quantity: number) => void;
   removeLine: (key: string) => void;
+  /** Swap in lines that were just re-priced by the server. */
+  replaceLines: (lines: NewLine[]) => void;
   clear: () => void;
+}
+
+export function clampQty(q: number, max?: number): number {
+  const whole = Math.max(1, Math.floor(Number.isFinite(q) ? q : 1));
+  return Math.min(whole, MAX_LINE_QUANTITY, max && max > 0 ? max : MAX_LINE_QUANTITY);
+}
+
+export function withKey(line: NewLine): CartLine {
+  return {
+    ...line,
+    key: makeLineKey(line.productId, line.selectedOptions),
+    quantity: clampQty(line.quantity, line.maxQuantity),
+  };
 }
 
 export const useCart = create<CartState>()(
@@ -50,41 +70,27 @@ export const useCart = create<CartState>()(
       lines: [],
       addLine: (input) =>
         set((state) => {
-          const key = input.key ?? makeLineKey(input.productId, input.selectedOptions);
-          const existing = state.lines.find((l) => l.key === key);
-          if (existing) {
-            return {
-              lines: state.lines.map((l) =>
-                l.key === key
-                  ? { ...l, quantity: clampQty(l.quantity + input.quantity, l.maxQuantity) }
-                  : l,
-              ),
-            };
-          }
-          return {
-            lines: [...state.lines, { ...input, key, quantity: clampQty(input.quantity, input.maxQuantity) }],
-          };
+          const added = withKey(input);
+          const existing = state.lines.find((l) => l.key === added.key);
+          if (!existing) return { lines: [...state.lines, added] };
+          // The product page just gave us today's price and stock: keep those.
+          const merged = { ...added, quantity: clampQty(existing.quantity + input.quantity, input.maxQuantity) };
+          return { lines: state.lines.map((l) => (l.key === added.key ? merged : l)) };
         }),
       setQuantity: (key, quantity) =>
         set((state) => ({
           lines:
             quantity <= 0
               ? state.lines.filter((l) => l.key !== key)
-              : state.lines.map((l) =>
-                  l.key === key ? { ...l, quantity: clampQty(quantity, l.maxQuantity) } : l,
-                ),
+              : state.lines.map((l) => (l.key === key ? { ...l, quantity: clampQty(quantity, l.maxQuantity) } : l)),
         })),
       removeLine: (key) => set((state) => ({ lines: state.lines.filter((l) => l.key !== key) })),
+      replaceLines: (lines) => set({ lines: lines.map(withKey) }),
       clear: () => set({ lines: [] }),
     }),
     { name: 'fadiva-cart-v1' },
   ),
 );
-
-function clampQty(q: number, max?: number): number {
-  const floored = Math.max(1, Math.floor(q));
-  return max && max > 0 ? Math.min(floored, max) : floored;
-}
 
 // ---- Derived selectors (pure; call with useCart(selector) or on a snapshot) ----
 
@@ -104,4 +110,13 @@ export function sectionSubtotals(lines: CartLine[]): Record<SectionSlug, number>
   const acc: Record<SectionSlug, number> = { supermarket: 0, cafe: 0, restaurant: 0 };
   for (const l of lines) acc[l.section] += lineTotalKobo(l);
   return acc;
+}
+
+/** What we send to the server: ids and quantities, never prices. */
+export function toCartItems(lines: readonly CartLine[]) {
+  return lines.map((l) => ({
+    productId: l.productId,
+    quantity: l.quantity,
+    optionValueIds: l.selectedOptions.map((o) => o.valueId),
+  }));
 }
