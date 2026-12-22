@@ -6,15 +6,17 @@
  * processor is a new file implementing `PaymentProvider` plus one line in
  * registry.ts.
  *
- * Golden rules enforced by the callers (see process-payment-event.ts):
- *  - A client redirect NEVER marks an order paid. Only a webhook or an explicit
- *    server-side `verify()` call does, and only after the amount is checked.
- *  - Webhook handling is idempotent (PaymentWebhookEvent unique key).
+ * Golden rules enforced by the caller (service.ts):
+ *  - A client redirect NEVER marks an order paid. Only a server-side `verify()`
+ *    call does, and only after reference, currency and amount are checked.
+ *  - A webhook is a hint to call verify(), never proof of payment by itself.
  */
 
 export type PaymentProviderKind = 'OPAY' | 'MONNIFY';
+export const PAYMENT_PROVIDER_KINDS: readonly PaymentProviderKind[] = ['OPAY', 'MONNIFY'];
 
-export type NormalizedPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'ABANDONED';
+/** REVERSED = money went back to the customer (refund, reversal, chargeback). */
+export type NormalizedPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'ABANDONED' | 'REVERSED';
 
 export interface PaymentCustomer {
   name: string;
@@ -41,8 +43,16 @@ export interface InitiatePaymentResult {
   raw: unknown;
 }
 
+/** Both identifiers, so each provider can use the one its API actually takes. */
+export interface VerifyPaymentInput {
+  reference: string;
+  providerTransactionId: string | null;
+}
+
 export interface VerifyPaymentResult {
   status: NormalizedPaymentStatus;
+  /** Our reference as echoed by the provider, when it does. */
+  reference: string | null;
   /** Amount the provider says was actually paid, in kobo. */
   amountPaidKobo: number | null;
   currency: string | null;
@@ -73,7 +83,7 @@ export interface PaymentProvider {
   /** True when all required credentials for the active PAYMENT_ENV are present. */
   isConfigured(): boolean;
   initiate(input: InitiatePaymentInput): Promise<InitiatePaymentResult>;
-  verify(reference: string): Promise<VerifyPaymentResult>;
+  verify(input: VerifyPaymentInput): Promise<VerifyPaymentResult>;
   /** Verify signature + normalise a webhook payload. Does NOT touch the DB. */
   handleWebhook(input: WebhookInput): Promise<WebhookParseResult>;
 }

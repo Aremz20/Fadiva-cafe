@@ -1,47 +1,66 @@
 import 'server-only';
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { env, isLivePayments, opayBaseUrl } from '@/env';
+import { createHmac } from 'node:crypto';
+import { env, opayBaseUrl } from '@/env';
 import {
   type InitiatePaymentInput,
   type InitiatePaymentResult,
   type NormalizedPaymentStatus,
   type PaymentProvider,
   PaymentProviderError,
+  type VerifyPaymentInput,
   type VerifyPaymentResult,
   type WebhookInput,
   type WebhookParseResult,
 } from './types';
-import { sha256Hex } from './util';
+import { fetchWithTimeout, parseKobo, safeEqualHex, sha256Hex } from './util';
 
 /**
- * OPay Checkout / Cashier integration (server-side).
+ * OPay Cashier (hosted checkout), Nigeria.
  *
  * Flow: initiate() -> OPay returns a hosted `cashierUrl` -> customer pays there
- * -> OPay POSTs our webhook -> we verify the HMAC-SHA512 signature -> we ALSO
- * call verify() (status query) before marking the order paid.
+ * -> OPay POSTs our webhook -> we check its signature -> we ALSO call verify()
+ * (status query) before marking the order paid.
  *
- * NOTE: OPay periodically revises endpoint paths and signing. The request
- * shapes below follow OPay's International Cashier docs; re-check them against
- * the live dashboard during sandbox sign-off. All of it is contained here.
+ * Checked against OPay's Nigerian docs on 2026-12-22 (documentation.opaycheckout.com:
+ * cashier-create, query-payment-status, callback-signature). Two different
+ * signatures are in play:
+ *   - requests we send:   HMAC-SHA512   over the JSON body
+ *   - callbacks we get:   HMAC-SHA3-512 over a fixed text template
  */
-
 const CREATE_PATH = '/api/v1/international/cashier/create';
 const STATUS_PATH = '/api/v1/international/cashier/status';
 
-function signature(bodyJson: string): string {
+function requestSignature(bodyJson: string): string {
   return createHmac('sha512', env.OPAY_PRIVATE_KEY).update(bodyJson).digest('hex');
 }
 
-function mapStatus(raw: string | undefined): NormalizedPaymentStatus {
-  switch ((raw ?? '').toUpperCase()) {
+/**
+ * The exact text OPay signs for a callback. Key names, order and the t/f for
+ * `refunded` are OPay's; changing a character breaks every webhook.
+ */
+export function callbackSignatureText(p: Record<string, unknown>): string {
+  const s = (v: unknown) => (v == null ? '' : String(v));
+  const refunded = p.refunded === true || p.refunded === 'true' ? 't' : 'f';
+  return (
+    `{Amount:"${s(p.amount)}",Currency:"${s(p.currency)}",Reference:"${s(p.reference)}",Refunded:${refunded},` +
+    `Status:"${s(p.status)}",Timestamp:"${s(p.timestamp)}",Token:"${s(p.token)}",TransactionID:"${s(p.transactionId)}"}`
+  );
+}
+export function callbackSignature(p: Record<string, unknown>, privateKey: string): string {
+  return createHmac('sha3-512', privateKey).update(callbackSignatureText(p)).digest('hex');
+}
+
+function mapStatus(raw: unknown): NormalizedPaymentStatus {
+  switch (String(raw ?? '').toUpperCase()) {
     case 'SUCCESS':
     case 'SUCCESSFUL':
       return 'PAID';
-    case 'PENDING':
     case 'INITIAL':
+    case 'PENDING':
     case 'PROCESSING':
       return 'PENDING';
     case 'CLOSE':
+    case 'CLOSED':
     case 'EXPIRED':
     case 'CANCELLED':
       return 'ABANDONED';
@@ -63,19 +82,17 @@ export class OpayProvider implements PaymentProvider {
     return Boolean(env.OPAY_MERCHANT_ID && env.OPAY_PUBLIC_KEY && env.OPAY_PRIVATE_KEY);
   }
 
-  private async post<T>(path: string, body: unknown, auth: string): Promise<OpayEnvelope<T>> {
-    const url = `${opayBaseUrl()}${path}`;
+  private async post<T>(path: string, bodyJson: string, bearer: string): Promise<OpayEnvelope<T>> {
     let res: Response;
     try {
-      res = await fetch(url, {
+      res = await fetchWithTimeout(`${opayBaseUrl()}${path}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${auth}`,
+          Authorization: `Bearer ${bearer}`,
           MerchantId: env.OPAY_MERCHANT_ID,
         },
-        body: JSON.stringify(body),
-        cache: 'no-store',
+        body: bodyJson,
       });
     } catch (err) {
       throw new PaymentProviderError('OPAY', `network error calling ${path}`, err);
@@ -85,43 +102,39 @@ export class OpayProvider implements PaymentProvider {
     try {
       json = JSON.parse(text) as OpayEnvelope<T>;
     } catch {
-      throw new PaymentProviderError('OPAY', `non-JSON response (${res.status}): ${text.slice(0, 300)}`);
+      throw new PaymentProviderError('OPAY', `non-JSON response (${res.status}) from ${path}`);
     }
-    if (!res.ok || (json.code && json.code !== '00000')) {
-      throw new PaymentProviderError('OPAY', `${json.code ?? res.status}: ${json.message ?? text}`);
+    if (!res.ok || json.code !== '00000') {
+      throw new PaymentProviderError('OPAY', `${path}: ${json.code ?? res.status} ${json.message ?? ''}`.trim());
     }
     return json;
   }
 
   async initiate(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {
-    const body = {
-      country: 'NG',
-      reference: input.reference,
-      amount: { total: input.amountKobo, currency: input.currency },
-      returnUrl: input.callbackUrl,
+    const body = JSON.stringify({
+      amount: { currency: input.currency, total: input.amountKobo }, // "cent unit" = kobo
       callbackUrl: `${env.NEXT_PUBLIC_APP_URL}/api/payments/opay/webhook`,
       cancelUrl: input.callbackUrl,
+      country: 'NG',
+      customerVisitSource: 'BROWSER',
       displayName: 'Fadiva',
-      expireAt: 30,
+      expireAt: 30, // minutes
+      product: {
+        description: `Fadiva order ${input.orderNumber}`,
+        name: `Fadiva order ${input.orderNumber}`,
+      },
+      reference: input.reference,
+      returnUrl: input.callbackUrl,
       userInfo: {
         userEmail: input.customer.email,
-        userName: input.customer.name,
         userMobile: input.customer.phone ?? '',
+        userName: input.customer.name,
       },
-      productList: [
-        {
-          productId: input.orderNumber,
-          name: `Fadiva order ${input.orderNumber}`,
-          quantity: 1,
-          price: input.amountKobo,
-        },
-      ],
-    };
+    });
     const json = await this.post<{ reference: string; orderNo: string; cashierUrl: string }>(
       CREATE_PATH,
       body,
-      // create is authorised with the public key
-      env.OPAY_PUBLIC_KEY,
+      env.OPAY_PUBLIC_KEY, // cashier/create is authorised with the public key
     );
     if (!json.data?.cashierUrl) {
       throw new PaymentProviderError('OPAY', 'initiate: missing cashierUrl in response');
@@ -134,89 +147,69 @@ export class OpayProvider implements PaymentProvider {
     };
   }
 
-  async verify(reference: string): Promise<VerifyPaymentResult> {
-    const body = { country: 'NG', reference };
-    const bodyJson = JSON.stringify(body);
+  async verify({ reference }: VerifyPaymentInput): Promise<VerifyPaymentResult> {
+    // `reference` is OUR order number at OPay. (OPay's own id goes in a separate
+    // `orderNo` field; sending it as `reference` finds nothing.)
+    const body = JSON.stringify({ country: 'NG', reference });
     const json = await this.post<{
-      status: string;
-      amount?: { total: number; currency: string };
+      reference?: string;
+      status?: string;
+      amount?: { total?: unknown; currency?: string };
       orderNo?: string;
-      transactionId?: string;
-    }>(STATUS_PATH, body, signature(bodyJson));
+    }>(STATUS_PATH, body, requestSignature(body));
 
+    const status = mapStatus(json.data?.status);
     return {
-      status: mapStatus(json.data?.status),
-      amountPaidKobo: json.data?.amount?.total ?? null,
+      status,
+      reference: json.data?.reference ?? null,
+      // OPay echoes the order amount in every state; it is only "paid" on success.
+      amountPaidKobo: status === 'PAID' ? parseKobo(json.data?.amount?.total) : null,
       currency: json.data?.amount?.currency ?? null,
-      providerTransactionId: json.data?.transactionId ?? json.data?.orderNo ?? null,
+      providerTransactionId: json.data?.orderNo ?? null,
       raw: json,
     };
   }
 
   async handleWebhook(input: WebhookInput): Promise<WebhookParseResult> {
-    let parsed: {
-      payload?: Record<string, unknown>;
-      sha512?: string;
-      type?: string;
-    };
+    let parsed: { payload?: Record<string, unknown>; sha512?: string; type?: string };
     try {
-      parsed = JSON.parse(input.rawBody);
+      parsed = JSON.parse(input.rawBody) ?? {};
     } catch {
-      return invalid('opay: unparseable body');
+      return rejected(input.rawBody);
     }
+    const payload = parsed.payload;
+    if (!payload || typeof payload !== 'object' || !env.OPAY_PRIVATE_KEY) return rejected(input.rawBody);
 
-    const payload = parsed.payload ?? {};
-    const expected = createHmac('sha512', env.OPAY_PRIVATE_KEY)
-      .update(JSON.stringify(payload))
-      .digest('hex');
-    const provided = String(parsed.sha512 ?? input.headers.get('authorization') ?? '').replace(
-      /^Bearer\s+/i,
-      '',
-    );
-    const signatureValid = safeEqualHex(expected, provided);
-
-    const reference =
-      (payload.reference as string | undefined) ??
-      (payload.merchantReference as string | undefined) ??
-      null;
+    const signatureValid = safeEqualHex(callbackSignature(payload, env.OPAY_PRIVATE_KEY), String(parsed.sha512 ?? ''));
+    const refunded = payload.refunded === true || payload.refunded === 'true';
+    const status = refunded ? 'REVERSED' : mapStatus(payload.status);
+    const transactionId = payload.transactionId == null ? null : String(payload.transactionId);
+    const reference = payload.reference == null ? null : String(payload.reference);
 
     return {
       signatureValid,
-      eventId:
-        (payload.transactionId as string | undefined) ??
-        `opay:${reference ?? 'unknown'}:${sha256Hex(input.rawBody)}`,
+      // One payment can produce several events (pending, success, refund), so the
+      // status belongs in the key. On its own the id would hide later events.
+      eventId: transactionId
+        ? `opay:${transactionId}:${String(payload.status ?? '')}:${refunded ? 'refund' : 'payment'}`
+        : `opay:${reference ?? 'unknown'}:${sha256Hex(input.rawBody)}`,
       reference,
-      status: mapStatus(payload.status as string | undefined),
-      amountPaidKobo:
-        typeof (payload.amount as { total?: number } | undefined)?.total === 'number'
-          ? ((payload.amount as { total: number }).total)
-          : null,
-      providerTransactionId: (payload.transactionId as string | undefined) ?? null,
+      status,
+      amountPaidKobo: parseKobo(payload.amount),
+      providerTransactionId: transactionId,
       raw: parsed,
     };
   }
 }
 
-function safeEqualHex(a: string, b: string): boolean {
-  if (!a || !b || a.length !== b.length) return false;
-  try {
-    return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
-  } catch {
-    return false;
-  }
-}
-
-function invalid(reason: string): WebhookParseResult {
+function rejected(rawBody: string): WebhookParseResult {
   return {
     signatureValid: false,
-    eventId: `opay:invalid:${sha256Hex(reason + Date.now())}`,
+    eventId: `opay:invalid:${sha256Hex(rawBody)}`,
     reference: null,
     status: 'FAILED',
     amountPaidKobo: null,
     providerTransactionId: null,
-    raw: { reason },
+    raw: null,
   };
 }
-
-// Surface the active environment for logging/telemetry.
-export const OPAY_ACTIVE_ENV = isLivePayments ? 'LIVE' : 'SANDBOX';
