@@ -17,6 +17,7 @@
     "prisma:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "seed:demo-catalog": "tsx scripts/seed-demo-catalog.ts",
+    "demo:logins": "tsx scripts/create-demo-logins.ts",
     "smoke:payment": "node --conditions=react-server --import tsx scripts/smoke-payment.ts",
     "format": "prettier --write .",
     "seed:demo-orders": "node --conditions=react-server --import tsx scripts/seed-demo-orders.ts",
