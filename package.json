@@ -18,7 +18,12 @@
     "db:seed": "tsx prisma/seed.ts",
     "smoke:payment": "node --conditions=react-server --import tsx scripts/smoke-payment.ts",
     "format": "prettier --write .",
-    "seed:demo-orders": "node --conditions=react-server --import tsx scripts/seed-demo-orders.ts"
+    "seed:demo-orders": "node --conditions=react-server --import tsx scripts/seed-demo-orders.ts",
+    "admin:create": "node --conditions=react-server --import tsx scripts/create-admin.ts",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -44,6 +49,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.10.5",
