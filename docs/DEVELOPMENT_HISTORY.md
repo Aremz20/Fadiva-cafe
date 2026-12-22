@@ -49,6 +49,13 @@ Planned "Step 9" (switch to live payments) was **deliberately not done**: it req
 | Removing `/register` broke staff-invite links | New `/join` page. |
 | Directory renamed mid-session broke the preview tooling's path binding | Moved the project into the tool-managed working directory (`Fadiva Website`). |
 
-## State at handover
+## State at the first handover (August 2026)
 
-13 prior commits + handover commit; typecheck clean; 31/31 tests; `smoke:payment` last passed 2026-08-30 (not re-run at handover); dev server previously run at `localhost:3000` against local Postgres. See [HANDOVER.md](HANDOVER.md).
+Feature-complete on a simulated stack, 31 unit tests, never deployed.
+
+## Production hardening (December 2026)
+
+A full audit against the running code, then fixes, on branch `production-readiness`. What was found and changed: [HANDOVER.md](HANDOVER.md). Two lessons worth keeping:
+
+- **The admin guard had never run.** `middleware.ts` sat in the project root while the app lives in `src/`, so Next.js ignored it, and the docs described a protection that did not exist. It came to light only when the headers of a real production build were inspected. Test that a protection is active, not that its code exists.
+- **Reading the providers' documentation closely found bugs that the simulated provider could not**, such as OPay's signature method and Monnify's amounts arriving as text. A simulator repeats its author's assumptions.

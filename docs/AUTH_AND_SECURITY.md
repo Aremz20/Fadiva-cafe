@@ -1,50 +1,66 @@
-# Authentication, authorization & security
+# Sign-in, permissions and security
 
-## Who can log in
+## Who signs in
 
-**Only staff and admins.** Customers never authenticate (guest checkout). `User` rows are created by the seed, by accepting a staff invite, or (dormant) by the Google callback.
+Only staff and administrators, at `/login`. Customers never do.
 
-## Mechanics
+- Accounts start from a one-time link (invite, password reset, or `npm run admin:create`). Links last 7 days, work once, and only a hash is stored.
+- Passwords: 10 or more characters, common ones refused, bcrypt cost 12.
+- Sessions last 12 hours. Every request re-reads the person's role from the database. Changing a password, role or access raises `sessionVersion`, which ends their other sessions at once.
 
-- **Auth.js v5 beta (`next-auth@5.0.0-beta.25`), JWT sessions, no database adapter.** (`@auth/prisma-adapter` is installed but unused; `Account/Session/VerificationToken` tables are unused.)
-- Config is split for the edge: `src/auth.config.ts` (adapter-free: pages, `authorized`, `jwt`, `session` callbacks) is used by `middleware.ts`; `src/auth.ts` adds the **Credentials** provider (Zod-validated email/password, `bcrypt.compare`) and an optional **Google** provider (only if both `AUTH_GOOGLE_*` are set; its `signIn` callback upserts a `CUSTOMER` user — inert, and a `CUSTOMER` can't enter `/admin`).
-- Passwords: bcryptjs cost **12**. No password-reset flow, no email verification, no 2FA.
-- JWT carries `id`, `role`, `sectionScopes`. The `jwt()` callback **re-reads role/scopes from the DB on every call** (so role changes apply without re-login — but it is one extra query per session read).
-- `AUTH_SECRET` (≥16 chars) signs sessions. On a hosted deploy Auth.js may also require `AUTH_URL`/`AUTH_TRUST_HOST` depending on the host — not configured or tested; check the Auth.js v5 deployment notes.
+## Permissions
 
-## Authorization model
+| | Administrator | Staff |
+|---|---|---|
+| Catalogue, stock, bulk prices | All | Their sections |
+| See an order | All | If at least one item is theirs. They see only their items and their share of the money |
+| Move an order along | All | Only if **every** item is theirs |
+| Payments | All | Only for orders that are entirely theirs |
+| Customers, reports, dashboard, downloads | All | Only sales from their sections |
+| Refunds, bank transfers, staff, settings | Yes | No |
 
-| Role | Access |
+**Check inside every page, action and route.** `getStaffUser()`, `requireStaff()`, `requireAdmin()` and `canManageSection()` are in `src/lib/auth-helpers.ts`; order rules are in `src/server/admin/access.ts`. A check in `layout.tsx` is not enough: Next.js can send a page without running its layout. That exposed every order in the original code, and `e2e/admin.spec.ts` guards against it.
+
+`src/middleware.ts` is a first gate only. **It must stay in `src/`.** In the project root Next.js ignores it without a warning.
+
+## Customer privacy
+
+- Orders open at `/order/<token>`, a random 256-bit link. Order numbers open nothing.
+- `/track` needs the order number and the exact email, limits guesses, and answers the same way whether or not the order exists.
+- Order pages are never cached, indexed, or sent to other sites as a referrer.
+- WhatsApp messages carry the order number, items and estimated total only.
+- Sentry events are stripped of tokens, emails and request bodies.
+
+## Payments
+
+- An order becomes paid only in `applyVerifiedPayment()`, after the provider's own answer matches the reference, currency and exact amount.
+- Browser returns and webhooks are only prompts to go and ask.
+- Webhooks: signature checked before anything is stored, processed once, retried until they succeed.
+- Mock payments cannot run in production: `src/env.ts` refuses to start, and the mock page and its action check again.
+
+## Limits on repeated requests
+
+Counted in Postgres, so they hold across servers. Addresses and emails are stored only as keyed hashes. If counting fails, the request is refused.
+
+| Action | Limit |
 |---|---|
-| `ADMIN` | Everything, all sections; `/admin/staff`, `/admin/settings` |
-| `STAFF` | `/admin` except staff/settings. **Section scoping (`sectionScopes`) is enforced only for catalog, bulk prices and inventory.** Orders, payments, customers, reports and the CSV export show **all sections** to any staff member. |
-| `CUSTOMER` | No access (exists only as "not staff") |
+| Sign in | 8 per email, 40 per address, every 15 minutes |
+| Checkout | 40 per address, every 10 minutes |
+| Start a payment | 12 per order, 60 per address, every 10 minutes |
+| Track an order | 8 per order, 30 per address, every 10 minutes |
+| Use an invite link | 20 per address, every 15 minutes |
+| Upload a photo | 60 per person, every 10 minutes |
 
-Enforcement is layered: (1) edge middleware `authorized()` for `/admin/*`; (2) `requireStaff()` in `src/app/admin/layout.tsx`; (3) `requireAdmin()` on staff/settings pages **and** their actions; (4) `canManageSection()` in catalog/inventory actions and pages; (5) the CSV route re-checks the session. Always authorise **inside server actions** — middleware does not protect them by itself.
+Limits per address are generous on purpose: many Nigerian mobile customers share one.
 
-Helper API (`src/lib/auth-helpers.ts`): `getCurrentUser`, `requireStaff`, `requireAdmin`, `canManageSection`, `manageableSections`.
+## Headers
 
-## Security controls in place
+Every page has a Content-Security-Policy with a fresh nonce (`src/lib/csp.ts`), no framing, no content sniffing, HSTS and a restrictive permissions policy. Adding an outside script, image host or font means changing the policy.
 
-| Control | Where |
-|---|---|
-| Server-side re-pricing; client prices ignored | `src/server/orders.ts` |
-| Zod validation of all action inputs | each `actions.ts`, `src/lib/checkout-schema.ts` |
-| Payment: server-to-server verify + amount match before crediting; HMAC webhook signatures (`timingSafeEqual`); idempotent events; conditional order transition | `src/server/payments/*` |
-| Raw payment payloads stored for audit; secrets never logged/sent to client (`server-only`) | `PaymentTransaction`, `src/env.ts` |
-| Rate limits (per IP, in-memory): login 8/10 min, checkout 12/5 min, payment-start 20/5 min | `src/lib/rate-limit.ts` |
-| Edge gate on `/admin`; role refresh from DB | `middleware.ts`, `src/auth.ts` |
-| `.env` git-ignored; env validated at boot (fails fast) | `.gitignore`, `src/env.ts` |
-| Audit log of sensitive admin changes | `AuditLog` |
-| `poweredByHeader: false` | `next.config.mjs` |
+## Uploads
 
-CSRF: Server Actions use Next's built-in same-origin protection (Origin/Host check); there are no cookie-authenticated JSON endpoints besides Auth.js.
+Signed-in staff for that section only, 4 MB, JPEG, PNG or WebP judged by content rather than name. Every image is re-encoded, which strips location data and anything hidden inside.
 
-## Known gaps (details + priorities in [KNOWN_ISSUES.md](KNOWN_ISSUES.md))
+## Secrets
 
-- **P0:** `PAYMENTS_MOCK` has no production guard → with `PAYMENT_ENV=sandbox` a stray `PAYMENTS_MOCK=1` lets anyone mark orders paid.
-- **P1:** order confirmation page exposes name/email/phone/address to anyone who guesses an order number (sequential, 4 digits/day); `/track` is properly email-gated but `/checkout/confirmation/*` is not.
-- **P1:** webhook processing failures are not retryable (see architecture §4).
-- **P1:** rate limiter is per-instance memory → ineffective on serverless; trusts `x-forwarded-for` blindly; `/join` (invite token) has no rate limit.
-- **P2:** well-known seed passwords in README/seed defaults; no password reset/2FA; no security headers/CSP configured; no account lockout; staff can see all sections' orders/revenue; `AuditLog` has no viewer.
-- Dependencies: `next-auth` is a **beta** release; run `npm audit` and pin/upgrade deliberately (not done).
+Only in `.env` (ignored by git) or Vercel. If one leaks, replace it at the provider first, then in Vercel, then redeploy. Replacing `AUTH_SECRET` signs everyone out.

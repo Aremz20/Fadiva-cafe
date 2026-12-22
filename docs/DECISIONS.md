@@ -30,18 +30,42 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | A6 | **Separate `PaymentTransaction` ledger** (raw initiate/verify payloads, env) from `Order` | Audit & reconciliation; CSV export. |
 | A7 | **`PAYMENT_ENV` is an env var, shown read-only in admin** | Live credentials must not be switchable from a UI. |
 | A8 | **Mock provider that reuses the real pipeline** (decision travels as a webhook event; `verify()` reads it back) instead of stubbing orders directly | No sandbox keys existed; exercises idempotency/verify/amount guard for free. *Trade-off:* mock success endpoint is unauthenticated when enabled → needs a prod guard (open P0). |
-| A9 | **Stock is checked at checkout but deducted when payment is confirmed** (and restored if a paid order is cancelled) | Avoids holding stock for abandoned checkouts. *Trade-off:* oversell window; pending orders never expire. |
+| A9 | *(replaced by H3)* **Stock is checked at checkout but deducted when payment is confirmed** (and restored if a paid order is cancelled) | Avoids holding stock for abandoned checkouts. *Trade-off:* oversell window; pending orders never expire. |
 | A10 | **Auth.js v5 beta, JWT sessions, no DB adapter; edge-safe config split (`auth.config.ts` vs `auth.ts`); role re-read from DB each `jwt()`** | Edge middleware can't run Prisma/bcrypt; stateless sessions; role changes take effect immediately. Costs a query per session read; beta dependency. |
 | A11 | **Section-scoped STAFF** via `User.sectionScopes[]`, enforced in catalog/inventory | Brief: "supermarket-only stock manager". Not extended to orders/payments/reports (gap). |
 | A12 | **Staff invites = copyable token link** (`/join?token=`), not email | No email provider yet. |
 | A13 | **Customers in admin = orders grouped by email** + `CustomerNote` keyed by email | Follows from P2. |
-| A14 | **Admin option editing replaces all option groups on save** | Simplest correct admin UX. *Trade-off:* option IDs change on every product save → stale carts break (KNOWN_ISSUES P2). |
+| A14 | *(replaced by H13)* **Admin option editing replaces all option groups on save** | Simplest correct admin UX. *Trade-off:* option IDs change on every product save → stale carts break (KNOWN_ISSUES P2). |
 | A15 | **Product illustrations chosen by keyword regexes over name+category** (first match wins; packaged-grocery rules before prepared-food) | No photos; every card gets a fitting image. Order matters (documented in `product-art.tsx`). |
 | A16 | **Tailwind v3 with CSS-variable semantic tokens**; `.theme-admin` flips them | Dark storefront / light admin from the same components. Tailwind 4 was not adopted for stability. |
-| A17 | **In-memory rate limiter** | Simple v1; documented as insufficient for serverless. |
+| A17 | *(replaced by H12)* **In-memory rate limiter** | Simple v1; documented as insufficient for serverless. |
 | A18 | **`force-dynamic` on DB pages; no caching layer** | Catalog/price edits must appear instantly; traffic is small. |
 | A19 | **Server Actions instead of a REST API** | Fewer layers for an internal app; Zod at each boundary. |
 | A20 | **Local dev DB = Homebrew Postgres 16** | No Docker on the dev machine. |
+
+## December 2026: production hardening (Eng, except where marked)
+
+| # | Decision | Why / consequences |
+|---|---|---|
+| H1 | **Orders open by a random 256-bit link**, not their number | Guests have no login, so the link is the key. `/track` swaps number and email for it |
+| H2 | **Unsafe production settings stop the app** instead of printing a warning | A warning in a log is easy to miss when mock payments are on |
+| H3 | **Stock is held when an online order is placed**, sold when paid, released on expiry. Replaces A9 | Two people can no longer pay for the last item. Cost: an abandoned checkout holds stock for up to an hour |
+| H4 | **WhatsApp orders hold no stock until an attendant confirms** | Sending a message is free, so anyone could empty the shelves |
+| H5 | **WhatsApp checkout** (Owner). The attendant confirms, then the customer pays by secure link | A message must never mark an order paid |
+| H6 | **Bank transfer recording exists but is off** | It is the one way to paid without a provider's answer, so it is the owner's choice. Administrator only, exact amount, logged |
+| H7 | **Exact amount only.** Replaces the 1-kobo tolerance | Amounts are whole kobo, so there is nothing to tolerate |
+| H8 | **A new reference for every payment attempt** | Providers refuse a reused one |
+| H9 | **Webhooks answer 5xx on failure**, and events are done only when processed. A job re-checks open payments | So a short outage cannot lose a payment |
+| H10 | **Money for an expired or cancelled order is never ignored.** An expired order is revived if stock allows; otherwise staff are told to refund | The customer has paid either way |
+| H11 | **Staff act on an order only if every item is theirs**; they see their part of mixed ones | One status covers the whole order, so half of it cannot be moved alone |
+| H12 | **Rate limits in Postgres.** Replaces A17 | Works across servers with no extra service to pay for |
+| H13 | **Option ids stay the same when a product is edited.** Replaces A14 | Open carts keep working |
+| H14 | **Lagos time everywhere**, through `src/lib/business-time.ts` | Servers run on UTC |
+| H15 | **Dashboard gold is darker** (`rgb(133 93 28)`) than the brand gold | `#c9973a` on white cannot be read comfortably (2.6:1). The shop keeps the brand gold on charcoal |
+| H16 | **Google sign-in removed** | Unused, and it could attach itself to an existing staff account |
+| H17 | **Vercel Schedules, every 15 minutes**, not Cron Jobs | Vercel calls Cron Jobs legacy. Ordinary visits also trigger the work |
+| H18 | **`admin:create` prints a one-time link** | No shared or default password ever exists in production |
+
 
 ## Superseded / reversed decisions
 
@@ -52,9 +76,4 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 
 ## Open decisions (need the owner)
 
-1. Postgres host (VPS vs Neon vs other).
-2. Whether to keep Google login code (dormant) or delete it.
-3. Delivery zones later? (Owner can still supply zones/fees.)
-4. Tax/service charge needed?
-5. Email/SMS providers (Resend/Termii were assumptions).
-6. Real catalog, pickup address/hours, support contacts, photos.
+See "Business decisions to confirm" in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).

@@ -13,18 +13,18 @@ flowchart LR
   end
 
   subgraph Next["Next.js app (Node runtime)"]
-    MW[middleware.ts<br/>edge: gates /admin]
+    MW[src/middleware.ts<br/>security policy, first gate on /admin]
     RSC[Server Components<br/>+ Server Actions]
     WH[/api/payments/:provider/webhook/]
     AUTH[/api/auth/*<br/>Auth.js JWT/]
     subgraph Domain["src/server + src/lib"]
-      ORD[orders.ts<br/>createPendingOrder]
+      ORD[orders.ts · stock.ts<br/>order-lifecycle.ts]
       PAY[payments/service.ts<br/>orchestration]
       PROV[PaymentProvider<br/>OPay · Monnify · Mock]
       CAT[catalog · settings · pickup]
       ADMSRV[server/admin/*]
-      PURE[lib: money, order-total,<br/>checkout-schema, rate-limit]
-      NOTIF[notifications<br/>console / stubs]
+      PURE[lib: money, order-total,<br/>checkout-schema, whatsapp]
+      NOTIF[notifications<br/>Resend · Termii · console]
     end
   end
 
@@ -49,7 +49,7 @@ flowchart LR
 
 | Layer | Location | Responsibility | Rules |
 |---|---|---|---|
-| Pure domain logic | `src/lib/` | Money, order totals, cart store, validation schemas, section metadata, rate limiter | No DB/IO (except `prisma.ts`, `auth-helpers.ts`). Unit-tested. |
+| Pure domain logic | `src/lib/` | Money, order totals, cart store, validation schemas, section metadata, statuses, Lagos dates, WhatsApp message | No DB/IO (except `prisma.ts`, `auth-helpers.ts`). Unit-tested. |
 | Server domain | `src/server/` | DB access, payment orchestration, order creation, admin queries | `import 'server-only'`. Prisma lives here. |
 | Providers | `src/server/payments/*` | HTTP + signature handling per processor, behind `PaymentProvider` | Providers never touch the DB (except `mock.ts`, dev-only). |
 | UI routes | `src/app/(storefront)`, `src/app/admin` | RSC pages + Server Actions (`actions.ts`) | Authorise inside actions; validate with Zod. |
@@ -58,9 +58,9 @@ flowchart LR
 ## 3. Request/response patterns
 
 - **Reads**: Server Components query Prisma directly (via `src/server/*`), marked `dynamic = 'force-dynamic'` (no caching; catalog changes appear instantly).
-- **Writes**: Server Actions (`'use server'`). 12 action files — see [API_AND_ROUTES.md](API_AND_ROUTES.md).
-- **Route handlers**: only 3 — Auth.js (`/api/auth/[...nextauth]`), the payment webhook (`/api/payments/[provider]/webhook`), and the CSV export (`/admin/payments/export`).
-- **Cart** is purely client-side (zustand + `localStorage`). It is sent to the server only at checkout as `{productId, quantity, optionValueIds[]}`; the server ignores any client price.
+- **Writes**: Server Actions (`'use server'`), next to their page — see [API_AND_ROUTES.md](API_AND_ROUTES.md).
+- **Route handlers**: Auth.js, payment webhooks, the scheduled job, a health check, photo uploads and three CSV downloads.
+- **Cart** is purely client-side (zustand + `localStorage`). The server is sent only `{productId, quantity, optionValueIds[]}` and answers with current prices, both when the cart is opened and at checkout. A price from the browser is never used.
 
 ## 4. Checkout & payment data flow
 
@@ -75,48 +75,50 @@ sequenceDiagram
 
   C->>A: placeOrder({items[ids,qty,options], contact, fulfilment})
   A->>DB: re-price from Product/OptionValue, validate stock/options/slot
-  A->>DB: INSERT Order(PENDING_PAYMENT)+Items+StatusEvent
-  A-->>C: orderNumber → /checkout/payment/:orderNumber
-  C->>A: startPayment(orderNumber, OPAY|MONNIFY)
-  A->>DB: UPSERT PaymentTransaction(INITIATED)
+  A->>DB: INSERT Order(PENDING_PAYMENT)+Items, hold stock
+  A-->>C: private link → /checkout/payment/:token
+  C->>A: startPayment(token, OPAY|MONNIFY)
+  A->>DB: INSERT PaymentTransaction(INITIATED), new reference
   A->>P: initiate(reference, amount) → checkoutUrl
   A->>DB: tx = PENDING (+ raw initiate response)
   A-->>C: redirect to provider hosted checkout
   C->>P: pays
   par provider → server
     P->>W: POST webhook (signed)
-    W->>A: ingestWebhook: verify signature, record PaymentWebhookEvent (dedupe)
+    W->>A: ingestWebhook: check signature, record event, process once
   and browser return
     C->>A: GET /checkout/return?ref=…
   end
   A->>P: verify(reference)   (server-to-server — never trust the redirect)
   A->>A: amountMatches(asked, paid)?
-  A->>DB: tx: UPDATE Order PENDING_PAYMENT→RECEIVED (conditional), tx=PAID,<br/>stock drawdown + InventoryLog, StatusEvent, AuditLog
-  A-->>C: redirect /checkout/confirmation/:orderNumber
+  A->>DB: lock order, applyVerifiedPayment: RECEIVED, PAID,<br/>held stock becomes sold, logs
+  A-->>C: redirect /order/:token
 ```
 
-Both arrows into `confirmPaymentByReference` are safe to run concurrently/repeatedly: the order flip is a conditional `updateMany({status:'PENDING_PAYMENT'})` inside a DB transaction, and webhook events are de-duplicated by a unique key. **Known gap:** if processing throws *after* the event row is stored, the route still answers HTTP 200 and the event is never retried ([KNOWN_ISSUES.md](KNOWN_ISSUES.md) P1).
+Both arrows are safe to run together and repeatedly: the order row is locked, and a webhook event is finished only when `processedAt` is set. If anything fails, the webhook answers 5xx so the provider tries again, and the scheduled job re-checks open attempts every 15 minutes.
 
-## 5. Order status state machine
+**WhatsApp orders** start as `PENDING_CONFIRMATION` and hold no stock. An attendant sets the final quantities and delivery fee, which re-prices the order on the server, holds the stock and moves it to `PENDING_PAYMENT`. The customer then pays through the same steps as above.
+
+## 5. Order status
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PENDING_PAYMENT: placeOrder
-  PENDING_PAYMENT --> RECEIVED: payment verified (system)
-  PENDING_PAYMENT --> CANCELLED: admin
+  [*] --> PENDING_PAYMENT: online checkout
+  [*] --> PENDING_CONFIRMATION: WhatsApp checkout
+  PENDING_CONFIRMATION --> PENDING_PAYMENT: attendant confirms
+  PENDING_CONFIRMATION --> EXPIRED: 24 hours
+  PENDING_PAYMENT --> RECEIVED: payment verified (system only)
+  PENDING_PAYMENT --> EXPIRED: 60 min online, 12 h WhatsApp
+  EXPIRED --> RECEIVED: late payment, if stock allows
   RECEIVED --> PREPARING
   PREPARING --> READY
-  READY --> OUT_FOR_DELIVERY: delivery orders
-  READY --> READY_FOR_PICKUP: pickup orders
+  READY --> OUT_FOR_DELIVERY: delivery
+  READY --> READY_FOR_PICKUP: pickup
   OUT_FOR_DELIVERY --> COMPLETED
   READY_FOR_PICKUP --> COMPLETED
-  RECEIVED --> CANCELLED
-  PREPARING --> CANCELLED
-  READY --> CANCELLED
-  OUT_FOR_DELIVERY --> CANCELLED
-  READY_FOR_PICKUP --> CANCELLED
 ```
-(`nextStatuses()` in `src/server/admin/orders.ts`. Cancelling a **paid** order restocks tracked supermarket items.) No automatic expiry exists for `PENDING_PAYMENT` orders.
+
+Staff can cancel at any point before completion. Cancelling puts stock back once, and flags a refund if money was paid. The rules are in `src/lib/order-status.ts`; changes go through `src/server/order-lifecycle.ts`.
 
 ## 6. Data model overview
 
@@ -141,7 +143,7 @@ Full detail in [DATABASE.md](DATABASE.md).
 
 ## 7. Authentication & authorization (summary)
 
-Edge `middleware.ts` runs the adapter-free Auth.js config and lets only `ADMIN`/`STAFF` into `/admin/*`. Each admin page/action then re-checks (`requireStaff`, `requireAdmin`, `canManageSection`). Sessions are stateless JWTs; the role is refreshed from the DB on every `jwt()` callback. Details: [AUTH_AND_SECURITY.md](AUTH_AND_SECURITY.md).
+`src/middleware.ts` adds the security policy to every page and turns signed-out visitors away from `/admin`. The checks that count are in each page, action and route. Details: [AUTH_AND_SECURITY.md](AUTH_AND_SECURITY.md).
 
 ## 8. Frontend structure
 
@@ -151,7 +153,7 @@ Edge `middleware.ts` runs the adapter-free Auth.js config and lets only `ADMIN`/
 
 ## 9. Infrastructure
 
-Nothing is deployed. Intended: **Vercel** (app) + **managed or VPS Postgres**, domain on **Namecheap**. No Docker/CI/IaC exists. The in-memory rate limiter and local-disk storage are single-instance assumptions that must change for serverless — see [DEPLOYMENT.md](DEPLOYMENT.md).
+Nothing is deployed. Target: Vercel, Prisma Postgres, Cloudflare R2, Resend and Termii, with the domain at Namecheap. The app keeps no state on the server between requests, so it can run on many instances at once. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 10. Module map (most important files)
 
@@ -159,11 +161,14 @@ Nothing is deployed. Intended: **Vercel** (app) + **managed or VPS Postgres**, d
 |---|---|
 | `src/lib/money.ts` | kobo ⇄ ₦ conversion & formatting |
 | `src/lib/order-total.ts` | **the** totals function (packaging/delivery/discount) |
-| `src/server/orders.ts` | `createPendingOrder` — re-pricing, validation, persistence |
+| `src/server/orders.ts` | Creates orders; confirms WhatsApp orders |
+| `src/server/order-lifecycle.ts` | Every status change. `applyVerifiedPayment` is the only way to paid |
+| `src/server/stock.ts` | Hold, release, sell and return stock |
 | `src/server/payments/service.ts` | initiate / confirm / ingest webhook / mark paid |
 | `src/server/payments/{opay,monnify,mock}.ts` | provider implementations |
 | `src/server/payments/types.ts` | `PaymentProvider` contract |
 | `src/server/admin/*` | admin queries (dashboard, orders, catalog, payments, reports, customers) |
-| `src/auth.ts` / `src/auth.config.ts` / `middleware.ts` | auth |
+| `src/auth.ts` / `src/auth.config.ts` / `src/middleware.ts` | Sign-in and the first gate |
+| `src/server/maintenance.ts` | The scheduled job |
 | `src/env.ts` | validated env access (fails fast) |
 | `prisma/schema.prisma` | data model |

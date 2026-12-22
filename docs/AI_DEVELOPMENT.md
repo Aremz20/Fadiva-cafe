@@ -6,7 +6,7 @@
 |---|---|---|
 | `CLAUDE.md` | ✅ **new at handover** | Primary instructions for future sessions. There was **none** before. |
 | `.claude/launch.json` | ✅ (pre-existing) | Preview/dev-server config: one entry `web` → `npm run dev` on port 3000 (used by the Claude desktop app's `preview_start`). Originally named `start`; renamed to `web` late in the project. |
-| `.claude/commands/verify.md` | ✅ **new at handover** | `/verify` slash command: typecheck + tests + payment smoke test. |
+| `.claude/commands/verify.md` | ✅ **new at handover** | `/verify` slash command: typecheck, lint, tests and payment smoke test. |
 | `.claude/settings*.json` (permissions/hooks/env) | ❌ none | No hooks, permission rules or env were configured. |
 | Custom agents / subagents (`.claude/agents/`) | ❌ none | The build used only the built-in tools; no custom agents were defined. |
 | Skills (`.claude/skills/`) | ❌ none | |
@@ -29,13 +29,10 @@ The previous environment also had these connectors available in the owner's Clau
 ## Suggested starter prompt for the next session
 
 ```
-You are taking over the Fadiva project (Next.js + Prisma ordering site for a Nigerian
-supermarket/café/restaurant). Read CLAUDE.md, then docs/HANDOVER.md, docs/KNOWN_ISSUES.md and
-docs/ROADMAP.md. Confirm you can run: npm install, npm run typecheck, npm test and (with
-PAYMENTS_MOCK=1 and a local Postgres) npm run smoke:payment. Then implement ROADMAP Phase A
-items A1–A5, one commit each, with tests. Never use live payment credentials or set
-PAYMENT_ENV=live. Ask me before: going live, changing fee/pricing rules, adding customer
-accounts, or any destructive DB change.
+Read CLAUDE.md, docs/HANDOVER.md and docs/PRODUCTION_READINESS.md. Run npm run check and
+confirm it passes. Then help me with the next open gate in PRODUCTION_READINESS.md. Never
+use live payment credentials or set PAYMENT_ENV=live. Ask me before going live, changing
+fees or prices, adding customer accounts, or any destructive database change.
 ```
 
 ## Working agreements for AI agents here
