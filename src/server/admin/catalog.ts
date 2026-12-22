@@ -9,9 +9,19 @@ export async function sectionProductCounts() {
   return map;
 }
 
-export async function listSectionCatalog(section: Section) {
+export async function listSectionCatalog(section: Section, query?: string) {
   return prisma.product.findMany({
-    where: { section },
+    where: {
+      section,
+      ...(query
+        ? {
+            OR: [
+              { name: { contains: query, mode: 'insensitive' as const } },
+              { sku: { contains: query, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    },
     orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
     select: {
       id: true,
@@ -24,7 +34,7 @@ export async function listSectionCatalog(section: Section) {
       stockOnHand: true,
       trackInventory: true,
       lowStockThreshold: true,
-      category: { select: { name: true, slug: true } },
+      category: { select: { name: true, slug: true, isActive: true } },
       _count: { select: { options: true } },
     },
   });
@@ -43,12 +53,13 @@ export async function sectionCategories(section: Section) {
   return prisma.category.findMany({
     where: { section },
     orderBy: { sortOrder: 'asc' },
-    select: { id: true, name: true, slug: true },
+    select: { id: true, name: true, slug: true, sortOrder: true, isActive: true, _count: { select: { products: true } } },
   });
 }
 
-export async function allProductsForPricing() {
+export async function productsForPricing(sections: Section[]) {
   return prisma.product.findMany({
+    where: { section: { in: sections } },
     orderBy: [{ section: 'asc' }, { name: 'asc' }],
     select: { id: true, name: true, section: true, priceKobo: true, category: { select: { name: true } } },
   });

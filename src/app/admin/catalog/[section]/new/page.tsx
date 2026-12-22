@@ -5,6 +5,7 @@ import { canManageSection, requireStaff } from '@/lib/auth-helpers';
 import { isSectionSlug, SECTION_META } from '@/lib/sections';
 import { sectionCategories } from '@/server/admin/catalog';
 import { sectionEnum } from '@/server/catalog';
+import { uploadsAvailable } from '@/server/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,8 +20,8 @@ export default async function NewProductPage({ params }: { params: Promise<{ sec
 
   return (
     <div>
-      <PageHeader title={`New ${SECTION_META[section].label} product`} />
-      <ProductForm sectionSlug={section} sectionEnum={enumValue} categories={categories} />
+      <PageHeader title={`New product: ${SECTION_META[section].label}`} />
+      <ProductForm sectionSlug={section} sectionEnum={enumValue} categories={categories} uploads={uploadsAvailable()} />
     </div>
   );
 }

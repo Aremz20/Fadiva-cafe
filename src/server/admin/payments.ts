@@ -1,6 +1,7 @@
 import 'server-only';
 import type { PaymentProviderKind, PaymentStatus, Prisma, Section } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { ownedOrders, type Viewer } from './access';
 
 export interface TxFilters {
   provider?: PaymentProviderKind;
@@ -10,37 +11,47 @@ export interface TxFilters {
   to?: Date;
 }
 
-export function txWhere(f: TxFilters): Prisma.PaymentTransactionWhereInput {
+export function txWhere(viewer: Viewer, f: TxFilters): Prisma.PaymentTransactionWhereInput {
   return {
-    ...(f.provider ? { provider: f.provider } : {}),
-    ...(f.status ? { status: f.status } : {}),
-    ...(f.section ? { order: { items: { some: { section: f.section } } } } : {}),
-    ...(f.from || f.to
-      ? { createdAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } }
-      : {}),
+    AND: [
+      { order: ownedOrders(viewer) },
+      f.provider ? { provider: f.provider } : {},
+      f.status ? { status: f.status } : {},
+      f.section ? { order: { items: { some: { section: f.section } } } } : {},
+      f.from || f.to ? { createdAt: { gte: f.from, lte: f.to } } : {},
+    ],
   };
 }
 
-export async function listTransactions(f: TxFilters, take = 200) {
+export async function listTransactions(viewer: Viewer, f: TxFilters, opts: { take?: number; skip?: number } = {}) {
   return prisma.paymentTransaction.findMany({
-    where: txWhere(f),
+    where: txWhere(viewer, f),
     orderBy: { createdAt: 'desc' },
-    take,
+    take: opts.take ?? 50,
+    skip: opts.skip ?? 0,
     include: { order: { select: { orderNumber: true, totalKobo: true, status: true } } },
   });
 }
 
-export async function transactionSummary(f: TxFilters) {
-  const grouped = await prisma.paymentTransaction.groupBy({
-    by: ['provider', 'status'],
-    where: txWhere(f),
-    _count: true,
-    _sum: { amountKobo: true, amountPaidKobo: true },
-  });
-  const paidAgg = await prisma.paymentTransaction.aggregate({
-    where: { ...txWhere(f), status: 'PAID' },
-    _sum: { amountPaidKobo: true },
-    _count: true,
-  });
-  return { grouped, totalPaidKobo: paidAgg._sum.amountPaidKobo ?? 0, paidCount: paidAgg._count };
+/** Money actually received, and money given back, for the current filter. */
+export async function transactionSummary(viewer: Viewer, f: TxFilters) {
+  const where = txWhere(viewer, f);
+  const [count, received, refunded] = await Promise.all([
+    prisma.paymentTransaction.count({ where }),
+    prisma.paymentTransaction.aggregate({
+      where: { AND: [where, { status: { in: ['PAID', 'REFUND_REQUESTED', 'REFUNDED'] } }] },
+      _sum: { amountPaidKobo: true },
+      _count: true,
+    }),
+    prisma.paymentTransaction.aggregate({
+      where: { AND: [where, { status: 'REFUNDED' }] },
+      _sum: { refundedAmountKobo: true },
+    }),
+  ]);
+  return {
+    count,
+    paidCount: received._count,
+    receivedKobo: received._sum.amountPaidKobo ?? 0,
+    refundedKobo: refunded._sum.refundedAmountKobo ?? 0,
+  };
 }

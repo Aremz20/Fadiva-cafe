@@ -1,48 +1,49 @@
 import Link from 'next/link';
-import { format } from 'date-fns';
-import { type FulfillmentType, type OrderStatus, type PaymentProviderKind, type Section } from '@prisma/client';
+import { AlertTriangle, MessageCircle } from 'lucide-react';
 import { OrderFilters } from '@/components/admin/order-filters';
-import { PageHeader, StatusPill, Table, Td, Th } from '@/components/admin/ui';
+import { PageHeader, Pager, PROVIDER_LABEL, StatusPill, Table, Td, Th } from '@/components/admin/ui';
+import { buttonClass } from '@/components/ui/button';
+import { manageableSections, requireStaff } from '@/lib/auth-helpers';
+import { formatBusiness } from '@/lib/business-time';
 import { formatNaira } from '@/lib/money';
+import { SECTION_META } from '@/lib/sections';
+import { orderFiltersFrom } from '@/server/admin/order-query';
 import { listOrders } from '@/server/admin/orders';
+import { cleanQuery } from '@/server/admin/params';
+import { sectionSlug } from '@/server/catalog';
+import { maintainInBackground } from '@/server/maintenance';
 
 export const dynamic = 'force-dynamic';
 
-interface SP {
-  status?: string;
-  section?: string;
-  fulfillment?: string;
-  payment?: string;
-  q?: string;
-  from?: string;
-  to?: string;
-  page?: string;
-}
-
-export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<SP> }) {
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const user = await requireStaff('/admin/orders');
   const sp = await searchParams;
+  maintainInBackground();
 
-  const { rows, page, pageCount, total } = await listOrders({
-    status: (sp.status as OrderStatus) || undefined,
-    section: (sp.section as Section) || undefined,
-    fulfillmentType: (sp.fulfillment as FulfillmentType) || undefined,
-    paymentMethod: (sp.payment as PaymentProviderKind) || undefined,
-    q: sp.q || undefined,
-    from: sp.from ? new Date(sp.from) : undefined,
-    to: sp.to ? new Date(`${sp.to}T23:59:59`) : undefined,
-    page: sp.page ? Number(sp.page) : 1,
-  });
-
-  const qs = (p: number) => {
-    const next = new URLSearchParams(sp as Record<string, string>);
-    next.set('page', String(p));
-    return `?${next.toString()}`;
-  };
+  const { rows, page, pageCount, total } = await listOrders(
+    user,
+    orderFiltersFrom((key) => (typeof sp[key] === 'string' ? (sp[key] as string) : null)),
+  );
+  const someHidden = rows.some((o) => !o.whole);
 
   return (
     <div>
-      <PageHeader title="Orders" description={`${total} order${total === 1 ? '' : 's'} match`} />
-      <OrderFilters />
+      <PageHeader
+        title="Orders"
+        description={`${total} order${total === 1 ? '' : 's'}`}
+        actions={
+          <a href={`/admin/orders/export?${cleanQuery(sp, { page: '' })}`} className={buttonClass({ variant: 'outline', size: 'sm' })}>
+            Export CSV
+          </a>
+        }
+      />
+      <OrderFilters
+        sections={manageableSections(user).map((s) => ({ value: s, label: SECTION_META[sectionSlug(s)].label }))}
+      />
 
       <Table>
         <thead>
@@ -50,7 +51,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
             <Th>Order</Th>
             <Th>Placed</Th>
             <Th>Customer</Th>
-            <Th>Fulfilment</Th>
+            <Th>How</Th>
             <Th>Payment</Th>
             <Th>Status</Th>
             <Th className="text-right">Total</Th>
@@ -59,46 +60,35 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <Td className="text-muted">No orders match these filters.</Td>
+              <Td colSpan={7} className="py-8 text-center text-muted">No orders match.</Td>
             </tr>
           )}
           {rows.map((o) => (
             <tr key={o.id}>
               <Td>
-                <Link href={`/admin/orders/${o.orderNumber}`} className="font-medium hover:text-accent">
-                  {o.orderNumber}
-                </Link>
+                <span className="flex items-center gap-2">
+                  <Link href={`/admin/orders/${o.orderNumber}`} className="whitespace-nowrap font-medium hover:text-accent">
+                    {o.orderNumber}
+                  </Link>
+                  {o.channel === 'WHATSAPP' && <MessageCircle className="h-4 w-4 text-success" aria-label="WhatsApp order" />}
+                  {o.attentionReason && o.whole && <AlertTriangle className="h-4 w-4 text-danger" aria-label="Needs attention" />}
+                </span>
               </Td>
-              <Td className="whitespace-nowrap text-muted">{format(o.placedAt, 'd MMM, HH:mm')}</Td>
-              <Td>{o.customerName}</Td>
-              <Td className="capitalize">{o.fulfillmentType.toLowerCase()}</Td>
-              <Td>{o.paymentMethod ?? '—'}</Td>
-              <Td>
-                <StatusPill status={o.status} />
+              <Td label="Placed" className="whitespace-nowrap text-muted">{formatBusiness(o.placedAt, 'd MMM, HH:mm')}</Td>
+              <Td label="Customer">{o.customerName}</Td>
+              <Td label="How">{o.fulfillmentType === 'DELIVERY' ? 'Delivery' : 'Pickup'}</Td>
+              <Td label="Payment">{o.paymentMethod ? PROVIDER_LABEL[o.paymentMethod] : '–'}</Td>
+              <Td label="Status"><StatusPill status={o.status} /></Td>
+              <Td label={o.whole ? 'Total' : 'Your items'} className="text-right tabular-nums">
+                {formatNaira(o.amountKobo)}
+                {!o.whole && <span className="text-muted">*</span>}
               </Td>
-              <Td className="text-right tabular-nums">{formatNaira(o.totalKobo)}</Td>
             </tr>
           ))}
         </tbody>
       </Table>
-
-      {pageCount > 1 && (
-        <div className="mt-4 flex items-center gap-2 text-sm">
-          {page > 1 && (
-            <Link href={qs(page - 1)} className="rounded-md border border-border px-3 py-1.5 hover:bg-surface-3">
-              Previous
-            </Link>
-          )}
-          <span className="text-muted">
-            Page {page} of {pageCount}
-          </span>
-          {page < pageCount && (
-            <Link href={qs(page + 1)} className="rounded-md border border-border px-3 py-1.5 hover:bg-surface-3">
-              Next
-            </Link>
-          )}
-        </div>
-      )}
+      {someHidden && <p className="mt-2 text-xs text-muted">* Only the items from your sections are counted.</p>}
+      <Pager page={page} pageCount={pageCount} href={(p) => `?${cleanQuery(sp, { page: String(p) })}`} />
     </div>
   );
 }
