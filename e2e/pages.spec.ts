@@ -43,6 +43,15 @@ test('dashboard pages: load cleanly, fit the screen, pass accessibility checks',
   expect(problems).toEqual([]);
 });
 
+test('every page carries the security headers', async ({ request }) => {
+  for (const path of ['/', '/cafe', '/checkout', '/login']) {
+    const headers = (await request.get(path)).headers();
+    expect(headers['content-security-policy'], path).toMatch(/script-src 'self' 'nonce-[^']+'/);
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['x-content-type-options']).toBe('nosniff');
+  }
+});
+
 test('missing pages answer "not found", not "OK"', async ({ request }) => {
   for (const path of ['/no-such-page', '/cafe/no-such-product', '/bakery/chicken-pie', '/order/not-a-token']) {
     expect((await request.get(path)).status(), path).toBe(404);
@@ -54,6 +63,7 @@ test('menus open, close with Escape and work from the keyboard', async ({ page }
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   if (info.project.name !== 'phone') return;
+  await page.keyboard.press('Tab');
   await page.getByRole('button', { name: 'Open menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   await expect(menu.getByRole('link', { name: /Restaurant/ })).toBeInViewport();

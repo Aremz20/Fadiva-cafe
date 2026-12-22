@@ -10,7 +10,7 @@ test('sign-in: wrong details, right details, and no way round it', async ({ page
     await page.goto(path);
     await expect(page).toHaveURL(/\/login\?callbackUrl=/);
   }
-  expect((await page.request.get('/admin/payments/export')).status()).toBe(401);
+  expect((await page.request.get('/admin/payments/export', { maxRedirects: 0 })).status()).toBe(307);
   await page.goto('/login');
   await page.getByLabel('Email').fill(ADMIN.email);
   await page.getByLabel('Password').fill('not the password');
@@ -25,6 +25,41 @@ test('sign-in: wrong details, right details, and no way round it', async ({ page
   await expect(page).toHaveURL(/localhost:3100\/admin$/);
   await page.goto('/login?callbackUrl=//evil.example');
   await expect(page).toHaveURL(/localhost:3100\/admin$/);
+});
+
+test('admin data cannot be fetched signed out, even by asking for a page without its layout', async ({ request }) => {
+  // Next.js lets a browser request one segment of a page. A sign-in check that
+  // lives only in the layout is skipped that way, which used to expose every order.
+  const secret = 'Leak Canary';
+  const order = await db.order.create({
+    data: {
+      orderNumber: `FDV-20260101-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+      accessToken: crypto.randomUUID() + crypto.randomUUID(),
+      customerName: secret, guestEmail: 'canary@example.com', guestPhone: '08030000000',
+      fulfillmentType: 'PICKUP', subtotalKobo: 100, totalKobo: 100, sectionSubtotals: {},
+    },
+  });
+  try {
+    for (const [path, segments] of [
+      ['/admin/orders', ['orders']],
+      [`/admin/orders/${order.orderNumber}`, ['orders', ['orderNumber', order.orderNumber, 'd']]],
+      ['/admin/customers', ['customers']],
+      ['/admin/payments', ['payments']],
+    ] as const) {
+      const leaf = [...segments].reverse().reduce<unknown>((inner, seg) => ({ children: [seg, inner, null, null] }), {
+        children: ['__PAGE__', {}, null, 'refetch'],
+      });
+      const tree = ['', { children: ['admin', leaf, null, null] }, null, null, true];
+      const res = await request.get(path, {
+        maxRedirects: 0,
+        headers: { RSC: '1', 'Next-Router-State-Tree': encodeURIComponent(JSON.stringify(tree)) },
+      });
+      expect(res.status(), path).toBe(307); // turned away by the middleware
+      expect(await res.text()).not.toContain(secret);
+    }
+  } finally {
+    await db.order.delete({ where: { id: order.id } });
+  }
 });
 
 test('too many wrong passwords lock the account for a while', async ({ page }) => {

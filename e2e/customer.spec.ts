@@ -39,6 +39,12 @@ test('one cart from all three sections, a failed payment, then a successful one'
   await page.getByRole('button', { name: 'Pay ₦10,100.00 online' }).click();
 
   await expect(page.getByRole('heading', { name: 'Pay for your order' })).toBeVisible();
+  // Change of mind on the provider's page: Back must leave the buttons usable.
+  await page.getByRole('button', { name: /OPay/ }).click();
+  await page.waitForURL(/\/checkout\/mock\//);
+  await page.goBack();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('button', { name: /OPay/ })).toBeEnabled();
   await payAs(page, /OPay/, 'Simulate failed payment');
   await expect(page.getByRole('heading', { name: 'Payment not completed' })).toBeVisible();
 
