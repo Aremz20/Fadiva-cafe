@@ -12,7 +12,7 @@ export async function resetDatabase() {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
-  await prisma.settings.create({ data: { packagingFeeKobo: 20_000, deliveryFeeFlatKobo: 150_000 } });
+  await prisma.settings.create({ data: { packagingFeeKobo: 20_000, deliveryFeeFlatKobo: 150_000, deliveryFeeByLocation: false } });
 }
 
 let n = 0;

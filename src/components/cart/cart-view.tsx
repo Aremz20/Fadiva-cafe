@@ -127,7 +127,7 @@ export function CartView() {
             </div>
           </dl>
           <p className="mt-3 text-xs text-muted">
-            {hasFood ? 'A packaging fee for food and any delivery fee are' : 'Any delivery fee is'} added at checkout.
+            {hasFood ? 'Food packaging and delivery are extra.' : 'Delivery is extra.'}
           </p>
           <Link href="/checkout" className={buttonClass({ size: 'lg', className: 'mt-5 w-full' })}>
             Checkout

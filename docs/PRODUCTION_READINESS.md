@@ -42,7 +42,7 @@ These have a working default. Changing them is quick.
 1. **Bank transfer recording is off.** The brief says an order becomes paid only after the provider confirms it. An administrator can tick "Let administrators mark a WhatsApp order as paid by bank transfer" in Settings. That is a deliberate exception: it needs a bank reference, the exact amount, and is logged against the person's name.
 2. **Mixed orders** (say, café and supermarket items) can only be moved along by an administrator or someone who has every section in the order.
 3. **How long stock is held:** 60 minutes for online orders. WhatsApp orders hold nothing until an attendant confirms, then 12 hours to pay. Unconfirmed WhatsApp orders lapse after 24 hours.
-4. **Fees:** ₦1,500 delivery and ₦200 packaging on orders with food, both editable in Settings.
+4. **Fees:** delivery priced by location on WhatsApp (staff enter it when confirming), and ₦200 packaging on orders with food, both editable in Settings.
 
 ## What was verified, and how
 

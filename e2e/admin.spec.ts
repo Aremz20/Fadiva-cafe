@@ -271,6 +271,53 @@ test('invite, join, change access, remove access', async ({ page, browser }, inf
   await other.close();
 });
 
+test('delivery by location: no fee at checkout, and staff must enter one to confirm', async ({ page, browser }, info) => {
+  await db.settings.updateMany({ data: { deliveryFeeByLocation: true } });
+  try {
+    const email = `loc-${info.project.name}@example.com`;
+    const customer = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });
+    let opened = '';
+    await customer.route('https://wa.me/**', (r) => {
+      opened = r.request().url();
+      return r.fulfill({ contentType: 'text/html', body: 'WhatsApp' });
+    });
+    const shop = await customer.newPage();
+    await addSimple(shop, 'cafe', 'Chicken Pie');
+    await shop.goto('/checkout');
+    await fillDelivery(shop);
+    await fillContact(shop, email);
+    await expect(shop.getByRole('button', { name: /^Pay/ })).toHaveCount(0);
+    await expect(shop.getByText('Total before delivery').filter({ visible: true })).toBeVisible();
+    await expectNoOverflow(shop);
+    await shop.getByRole('button', { name: 'Order on WhatsApp' }).click();
+    await shop.waitForURL(/wa\.me/);
+    expect(new URL(opened).searchParams.get('text')).toContain('Estimated total: ₦1,400, plus delivery');
+    const order = await db.order.findFirstOrThrow({ where: { guestEmail: email }, orderBy: { placedAt: 'desc' } });
+    await shop.goto(`/order/${order.accessToken}`);
+    await expect(shop.getByText('To be confirmed')).toBeVisible();
+
+    await signIn(page, ADMIN);
+    await page.goto(`/admin/orders/${order.orderNumber}`);
+    const fee = page.getByLabel('Delivery fee (₦)');
+    await expect(fee).toHaveValue('');
+    // Past the browser's own check, the server refuses a forgotten fee too.
+    await fee.evaluate((el: HTMLInputElement) => el.removeAttribute('required'));
+    await page.getByRole('button', { name: 'Confirm order' }).click();
+    await expect(page.getByText('Enter the delivery fee for this address.')).toBeVisible();
+    await fee.fill('3100');
+    await page.getByRole('button', { name: 'Confirm order' }).click();
+    await expect(page.getByText('Final amount ₦4,500.00')).toBeVisible();
+    await shop.reload();
+    await expect(shop.getByRole('link', { name: 'Pay ₦4,500.00' })).toBeVisible();
+
+    await shop.goto('/delivery');
+    await expect(shop.getByText('The delivery fee depends on where you are.')).toBeVisible();
+    await customer.close();
+  } finally {
+    await db.settings.updateMany({ data: { deliveryFeeByLocation: false } });
+  }
+});
+
 test('settings, categories, pickup hours, reports and downloads', async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto('/admin/settings');

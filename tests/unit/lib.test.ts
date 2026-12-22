@@ -44,6 +44,11 @@ describe('WhatsApp message', () => {
     expect(text).toContain('Estimated total: ₦13,700');
     expect(text).toMatch(/confirm what's available and the final amount/);
   });
+  it('says delivery is still to be added when the fee is not known', () => {
+    const text = whatsappOrderMessage({ ...order, deliveryFeePending: true });
+    expect(text).toContain('Estimated total: ₦13,700, plus delivery');
+    expect(text).toContain('the delivery fee and the final amount');
+  });
   it('leaves out customer details even when handed the whole order', () => {
     const everything = { ...order, customerName: 'Ada Obi', guestEmail: 'ada@example.com', guestPhone: '08031234567', deliveryLine1: '5 Example Road', accessToken: 'SECRET' };
     const link = decodeURIComponent(whatsappLink('2348012345678', whatsappOrderMessage(everything)));

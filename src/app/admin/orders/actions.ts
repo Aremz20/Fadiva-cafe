@@ -63,6 +63,10 @@ export async function confirmWhatsapp(_prev: ActionState, formData: FormData): P
   const order = await orderForAction(user, text(formData, 'orderId', 64));
   if (!order) return NOT_YOURS;
 
+  // Never let a forgotten fee through as free delivery. Typing 0 is a decision; blank is not.
+  if (order.fulfillmentType === 'DELIVERY' && !text(formData, 'deliveryFeeNaira', 20)) {
+    return failed('Enter the delivery fee for this address. Type 0 if delivery is free.');
+  }
   const deliveryFee = money.safeParse(formData.get('deliveryFeeNaira') || 0);
   const discount = money.safeParse(formData.get('discountNaira') || 0);
   if (!deliveryFee.success || !discount.success) return failed('Enter the delivery fee and discount as amounts in naira.');

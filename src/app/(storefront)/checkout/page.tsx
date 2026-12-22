@@ -12,6 +12,8 @@ export const metadata: Metadata = { title: 'Checkout', robots: { index: false } 
 export default async function CheckoutPage() {
   const [settings, locations] = await Promise.all([getSettings(), getActivePickupLocations()]);
 
+  const canWhatsapp = whatsappAvailable(settings);
+
   const pickupLocations = locations.map((loc) => ({
     id: loc.id,
     name: loc.name,
@@ -38,12 +40,14 @@ export default async function CheckoutPage() {
           settings={{
             packagingFeeKobo: settings.packagingFeeKobo,
             deliveryFeeFlatKobo: settings.deliveryFeeFlatKobo,
-            deliveryEnabled: settings.deliveryEnabled,
+            deliveryFeeByLocation: settings.deliveryFeeByLocation,
+            // Someone has to quote the fee, so without WhatsApp there is no delivery.
+            deliveryEnabled: settings.deliveryEnabled && (canWhatsapp || !settings.deliveryFeeByLocation),
             pickupEnabled: settings.pickupEnabled,
             deliveryEstimate: settings.deliveryEstimateText,
             pricesNote: settings.pricesSubjectToChangeNote,
             onlineAvailable: configuredProviders().length > 0,
-            whatsappAvailable: whatsappAvailable(settings),
+            whatsappAvailable: canWhatsapp,
           }}
           pickupLocations={pickupLocations}
         />

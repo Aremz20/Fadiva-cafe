@@ -10,6 +10,8 @@ export interface WhatsappOrder {
   orderNumber: string;
   fulfillmentType: 'DELIVERY' | 'PICKUP';
   totalKobo: number;
+  /** The total has no delivery in it yet; the attendant will price it. */
+  deliveryFeePending?: boolean;
   items: { quantity: number; name: string; options: string[]; lineTotalKobo: number }[];
 }
 
@@ -28,9 +30,11 @@ export function whatsappOrderMessage(order: WhatsappOrder): string {
     ...(hidden > 0 ? [`• and ${hidden} more (see the order)`] : []),
     '',
     order.fulfillmentType === 'DELIVERY' ? 'For delivery.' : 'For pickup.',
-    `Estimated total: ${formatNaira(order.totalKobo, { decimals: false })}`,
+    `Estimated total: ${formatNaira(order.totalKobo, { decimals: false })}${order.deliveryFeePending ? ', plus delivery' : ''}`,
     '',
-    "Please confirm what's available and the final amount to pay.",
+    order.deliveryFeePending
+      ? "Please confirm what's available, the delivery fee and the final amount to pay."
+      : "Please confirm what's available and the final amount to pay.",
   ].join('\n');
 }
 

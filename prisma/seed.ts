@@ -35,6 +35,8 @@ async function main() {
       supportPhone: '+234 000 000 0000',
       packagingFeeKobo: nairaToKobo(200),
       deliveryFeeFlatKobo: nairaToKobo(1500),
+      // Flat fee locally, so online payment of a delivery order can be exercised too.
+      deliveryFeeByLocation: false,
     },
   });
 

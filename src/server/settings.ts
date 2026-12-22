@@ -16,6 +16,7 @@ export interface EffectiveSettings {
   legalName: string;
   packagingFeeKobo: number;
   deliveryFeeFlatKobo: number;
+  deliveryFeeByLocation: boolean;
   deliveryEnabled: boolean;
   pickupEnabled: boolean;
   deliveryEstimateText: string;
@@ -35,6 +36,7 @@ const DEFAULTS: EffectiveSettings = {
   legalName: '',
   packagingFeeKobo: 20000,
   deliveryFeeFlatKobo: 150000,
+  deliveryFeeByLocation: true,
   deliveryEnabled: true,
   pickupEnabled: true,
   deliveryEstimateText: 'Typically 45–90 minutes after payment is confirmed, during opening hours.',

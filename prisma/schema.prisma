@@ -555,6 +555,8 @@ model Settings {
 
   packagingFeeKobo    Int     @default(20000) // ₦200
   deliveryFeeFlatKobo Int     @default(150000) // ₦1,500
+  /// An attendant prices each delivery on WhatsApp. Off = everyone pays deliveryFeeFlatKobo.
+  deliveryFeeByLocation Boolean @default(true)
   deliveryEnabled     Boolean @default(true)
   pickupEnabled       Boolean @default(true)
 

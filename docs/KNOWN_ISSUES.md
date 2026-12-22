@@ -17,7 +17,7 @@ Last reviewed: 22 December 2026. The problems listed here at the previous handov
 - **Refunds are sent from the provider's dashboard**, then recorded on the order with a reference. The site does not move money back.
 - **One payment settles the whole order.** Part payments and splitting between providers are not supported.
 - **WhatsApp orders depend on an attendant.** The customer's message opens the chat; staff confirm in the dashboard. The site neither reads nor sends WhatsApp messages.
-- **Delivery is one flat fee** with no zones and no address check.
+- **Delivery fees are typed in by staff** for each order (or one flat fee, by setting). There are no zones and no address check.
 - **Pickup times have no limit** on how many orders share a slot.
 - **No two-step sign-in for staff.** Passwords must be 10 or more characters and common ones are refused.
 - **Session list:** changing a password or removing access signs a person out everywhere at once. There is no list of devices.

@@ -94,8 +94,13 @@ export default async function SettingsPage() {
             <legend className="px-1 text-sm font-medium">Fees and delivery</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Text name="packagingFeeNaira" label="Packaging fee (₦), orders with food" value={String(s.packagingFeeKobo / 100)} type="number" />
-              <Text name="deliveryFeeNaira" label="Delivery fee (₦)" value={String(s.deliveryFeeFlatKobo / 100)} type="number" />
+              <Text name="deliveryFeeNaira" label="Delivery fee (₦)" value={String(s.deliveryFeeFlatKobo / 100)} type="number" hint="Only used when fees by location are off" />
               <Text name="deliveryEstimateText" label="Delivery time shown to customers" value={s.deliveryEstimateText} wide />
+              <div className="sm:col-span-2">
+                <Tick name="deliveryFeeByLocation" checked={s.deliveryFeeByLocation}>
+                  Set delivery by location: staff agree it with the customer on WhatsApp
+                </Tick>
+              </div>
               <Tick name="deliveryEnabled" checked={s.deliveryEnabled}>Offer delivery</Tick>
               <Tick name="pickupEnabled" checked={s.pickupEnabled}>Offer pickup</Tick>
             </div>

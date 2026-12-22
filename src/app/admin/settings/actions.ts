@@ -56,6 +56,7 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
 
   const data = {
     ...parsed.data,
+    deliveryFeeByLocation: checkbox(formData, 'deliveryFeeByLocation'),
     deliveryEnabled: checkbox(formData, 'deliveryEnabled'),
     pickupEnabled: checkbox(formData, 'pickupEnabled'),
     whatsappCheckoutEnabled: checkbox(formData, 'whatsappCheckoutEnabled'),
@@ -63,6 +64,10 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
   };
   if (!data.deliveryEnabled && !data.pickupEnabled) {
     return failed('Keep delivery or pickup on. With both off, nobody can check out.');
+  }
+
+  if (data.deliveryEnabled && data.deliveryFeeByLocation && !data.whatsappCheckoutEnabled) {
+    return failed('Delivery fees by location are agreed on WhatsApp. Turn WhatsApp orders on, or use one flat fee.');
   }
 
   const before = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } });

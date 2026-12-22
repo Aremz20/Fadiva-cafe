@@ -52,7 +52,7 @@ Where the current build deviates from the original brief (by owner decision or d
 
 - Prices stored in **kobo**; displayed `₦1,234.00`.
 - **Packaging fee**: flat, charged **once** per order, **only if the order contains a café or restaurant item**. Default ₦200 (admin-editable).
-- **Delivery fee**: flat, **only for delivery**. Default ₦1,500 (admin-editable). Delivery/pickup can each be switched off in settings.
+- **Delivery fee**: **only for delivery**. Set per order by an attendant on WhatsApp; a flat fee can be used instead (Settings). Delivery/pickup can each be switched off in settings.
 - **Pickup**: location + time slot generated from opening hours, a lead time (default 45 min) and slot interval (default 30 min).
 - **Supermarket stock** (when `trackInventory`): checked at checkout, deducted when payment is **confirmed**, restored if a paid order is cancelled.
 - **Order lifecycle**: `PENDING_PAYMENT → RECEIVED → PREPARING → READY → OUT_FOR_DELIVERY | READY_FOR_PICKUP → COMPLETED` (or `CANCELLED`).

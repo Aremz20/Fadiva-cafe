@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { transitionOrder } from '@/server/order-lifecycle';
 import { expireOverdueOrders } from '@/server/maintenance';
 import { findOrderToken, getOrderByToken } from '@/server/order-view';
@@ -235,6 +235,26 @@ describe('WhatsApp orders', () => {
     const { ok, failed } = await settled([1, 2, 3].map(() => confirmWhatsappOrder(input, admin.id)));
     expect([ok.length, failed.length]).toEqual([1, 2]);
     expect(await stockOf(p.id)).toEqual({ onHand: 1, held: 1 });
+  });
+});
+
+describe('delivery priced by location', () => {
+  beforeEach(() => prisma.settings.updateMany({ data: { deliveryFeeByLocation: true } }));
+
+  it('takes a delivery order on WhatsApp with no fee, then adds the one staff agree', async () => {
+    const order = await placeWhatsapp([line(await product('CAFE', { priceKobo: 200_000 }))], { expectedTotalKobo: 220_000 });
+    expect(await orderRow(order.id)).toMatchObject({ deliveryFeeKobo: 0, totalKobo: 220_000 });
+    const { totalKobo } = await confirmWhatsappOrder(
+      { orderId: order.id, quantities: {}, deliveryFeeKobo: 310_000, discountKobo: 0 },
+      (await user('ADMIN')).id,
+    );
+    expect(totalKobo).toBe(530_000);
+  });
+
+  it('refuses online payment for a delivery nobody has priced', async () => {
+    const p = await product('CAFE');
+    await expect(placeOnline([line(p)])).rejects.toThrow(/WhatsApp/);
+    expect(await prisma.order.count()).toBe(0);
   });
 });
 

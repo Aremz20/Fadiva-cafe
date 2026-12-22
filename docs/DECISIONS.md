@@ -8,7 +8,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 |---|---|---|
 | P1 | **All three sections (supermarket, café, restaurant) in v1**, one `Product` model, one cart | Owner's brief: support all three from day one, not as a bolt-on. Section-specific fields are nullable columns on `Product`. |
 | P2 | **No customer accounts — guest checkout with email only; order lookup at `/track`; reorder from there** | Owner: "no need of user creating an account upon payment — they just need to input their email". Removed `/register`, `/account`, Google login from the storefront; Auth.js is staff-only. Consequence: no saved addresses/history, "customers" in admin are derived from order emails. |
-| P3 | **Flat delivery fee** (default ₦1,500), no delivery zones | Owner chose "flat delivery fee for now" over supplying a zone list. `DeliveryZone` model left unused. |
+| P3 | *(Superseded by H22)* **Flat delivery fee** (default ₦1,500), no delivery zones | Owner chose "flat delivery fee for now" over supplying a zone list. `DeliveryZone` model left unused. |
 | P4 | **Flat packaging fee** (default ₦200), only on orders containing café/restaurant items; "prices are subject to change" notice | From the brief (printed Delight Menu). Both editable in Settings. |
 | P5 | **Two payment methods: OPay and Moniepoint (via Monnify)**, selectable, not merged | From the brief. Live merchant accounts exist; **live only after owner signs off sandbox** and a small real transaction succeeds. |
 | P6 | **Placeholder credentials/data for now** | Owner had no sandbox keys ready ("placeholders for now"); real Delight Menu prices and supermarket catalog to be supplied later. |
@@ -68,6 +68,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H19 | **Font files live in the repo**, not fetched from Google at build | A bad answer from Google failed a build on 22 December 2026 and could have blocked a release. Includes the letters Yoruba and Igbo need |
 | H20 | **No refunds on paid orders** (owner decision, 22 December 2026, reported as agreed with the lawyer). Money still goes back for double charges, payments after cancellation, items not supplied and orders Fadiva cancels; wrong or spoiled items are replaced or put right | They sell food. The exceptions and the "rights the law gives you" line stay because a blanket ban cannot remove statutory rights |
 | H21 | **Order records kept 1 year** (owner, 22 December 2026), longer where tax or company law requires; refunds that are due go out within 7 business days | Six years is the usual legal minimum for sales and payment records. Nothing deletes old orders automatically |
+| H22 | **Delivery is priced by location**, by an attendant on WhatsApp (owner's voice note, 22 December 2026). Checkout shows no fee; staff must type one to confirm; an unpriced delivery order cannot be paid online, pickup can. The flat fee remains as a setting | The shop checks each trip in a delivery app, so no fixed price is right. A blank fee is refused so nobody gives delivery away by accident |
 
 
 ## Superseded / reversed decisions
