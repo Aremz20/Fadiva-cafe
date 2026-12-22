@@ -65,6 +65,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H16 | **Google sign-in removed** | Unused, and it could attach itself to an existing staff account |
 | H17 | **Vercel Schedules, every 15 minutes**, not Cron Jobs | Vercel calls Cron Jobs legacy. Ordinary visits also trigger the work |
 | H18 | **`admin:create` prints a one-time link** | No shared or default password ever exists in production |
+| H19 | **Font files live in the repo**, not fetched from Google at build | A bad answer from Google failed a build on 22 December 2026 and could have blocked a release. Includes the letters Yoruba and Igbo need |
 
 
 ## Superseded / reversed decisions
