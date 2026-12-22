@@ -4,29 +4,26 @@ import { OwnerToConfirm, PolicyPage } from '@/components/site/policy';
 
 export const metadata: Metadata = {
   title: 'Refunds and cancellations',
-  description: 'How to cancel a Fadiva order, and when and how you get your money back.',
+  description: 'Fadiva orders are not refundable once paid. When we put things right.',
 };
 
 export default function RefundsPage() {
   return (
     <PolicyPage
       title="Refunds and cancellations"
-      intro="How to cancel, and how you get your money back when something goes wrong."
+      intro="What happens when you cancel, and what we do when something goes wrong."
       updated="22 December 2026"
     >
+      <h2>No refunds on paid orders</h2>
+      <p>
+        We sell food and groceries, so once you have paid for an order we do not give refunds, including if you change
+        your mind. Please check your order carefully before you pay.
+      </p>
+
       <h2>Before you pay</h2>
       <p>You can walk away from an unpaid order at any time. It expires by itself and you owe nothing.</p>
 
-      <h2>After you pay</h2>
-      <p>
-        <Link href="/contact">Contact us</Link> with your order number as soon as you can. Whether we can still cancel
-        depends on how far along the order is:
-      </p>
-      <p>
-        <OwnerToConfirm>the latest point an order can be cancelled, for groceries and for prepared food</OwnerToConfirm>
-      </p>
-
-      <h2>When we refund you</h2>
+      <h2>When you do get your money back</h2>
       <ul>
         <li>You were charged twice for the same order.</li>
         <li>Your payment reached us after the order had been cancelled.</li>
@@ -35,9 +32,10 @@ export default function RefundsPage() {
       </ul>
 
       <h2>Wrong, damaged or spoiled items</h2>
-      <p>Check your order when you get it. If something is wrong, contact us with your order number and a photo.</p>
       <p>
-        <OwnerToConfirm>how soon a problem must be reported, and which items can be returned</OwnerToConfirm>
+        Check your order when you get it. If something is wrong, <Link href="/contact">contact us</Link> straight away
+        with your order number and a photo, and we will replace it or put it right. Nothing on this page takes away any
+        right the law gives you.
       </p>
 
       <h2>How refunds are paid</h2>

@@ -66,6 +66,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H17 | **Vercel Schedules, every 15 minutes**, not Cron Jobs | Vercel calls Cron Jobs legacy. Ordinary visits also trigger the work |
 | H18 | **`admin:create` prints a one-time link** | No shared or default password ever exists in production |
 | H19 | **Font files live in the repo**, not fetched from Google at build | A bad answer from Google failed a build on 22 December 2026 and could have blocked a release. Includes the letters Yoruba and Igbo need |
+| H20 | **No refunds on paid orders** (owner decision, 22 December 2026, reported as agreed with the lawyer). Money still goes back for double charges, payments after cancellation, items not supplied and orders Fadiva cancels; wrong or spoiled items are replaced or put right | They sell food. The exceptions and the "rights the law gives you" line stay because a blanket ban cannot remove statutory rights |
 
 
 ## Superseded / reversed decisions
