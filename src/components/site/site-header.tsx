@@ -16,7 +16,7 @@ export function SiteHeader() {
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <MobileNav />
-          <Link href="/">
+          <Link href="/" className="flex min-h-11 items-center">
             <Logo />
             <span className="sr-only">, home page</span>
           </Link>

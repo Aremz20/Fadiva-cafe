@@ -59,12 +59,14 @@
   h1, h2 {
     @apply font-display tracking-display uppercase;
     font-weight: 600;
+    font-variant-numeric: lining-nums; /* "FDV-2026", not old-style figures that dip and rise */
   }
 
   /* Card/sub headings stay serif but readable — no caps, tighter tracking. */
   h3, h4 {
     @apply font-display;
     font-weight: 600;
+    font-variant-numeric: lining-nums;
     letter-spacing: 0.01em;
   }
 

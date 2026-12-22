@@ -103,8 +103,10 @@ export default async function AdminPaymentsPage({
               </Td>
               <Td label="Started" className="whitespace-nowrap text-muted">{formatBusiness(t.createdAt, 'd MMM HH:mm')}</Td>
               <Td label="Method">
-                {PROVIDER_LABEL[t.provider]}
-                {t.environment === 'SANDBOX' && <span className="text-xs text-muted"> (test)</span>}
+                <span>
+                  {PROVIDER_LABEL[t.provider]}
+                  {t.environment === 'SANDBOX' && <span className="text-xs text-muted"> (test)</span>}
+                </span>
               </Td>
               <Td label="Status"><StatusPill status={t.status} /></Td>
               <Td label="Asked for" className="text-right tabular-nums">{formatNaira(t.amountKobo)}</Td>

@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronRight, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { startPayment } from '@/app/(storefront)/checkout/payment/actions';
 import type { PaymentProviderKind } from '@/server/payments/types';
 
@@ -21,6 +21,14 @@ export function PaymentMethodPicker({
 }) {
   const [pending, setPending] = useState<PaymentProviderKind | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Pressing Back from the provider can bring this page back exactly as it was
+  // left: buttons disabled, spinner running.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && setPending(null);
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
   async function choose(kind: PaymentProviderKind) {
     setError(null);

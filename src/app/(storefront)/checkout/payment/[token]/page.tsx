@@ -7,7 +7,6 @@ import { Card } from '@/components/ui/primitives';
 import { formatBusiness } from '@/lib/business-time';
 import { getOrderByToken } from '@/server/order-view';
 import { configuredProviders, paymentsAreMocked } from '@/server/payments/registry';
-import { getDisplaySettings } from '@/server/settings';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -19,7 +18,6 @@ export default async function PaymentPage({ params }: { params: Promise<{ token:
   if (!order) notFound();
   if (order.status !== 'PENDING_PAYMENT') redirect(`/order/${token}`);
 
-  const settings = await getDisplaySettings();
   const available = configuredProviders();
 
   return (
@@ -53,7 +51,6 @@ export default async function PaymentPage({ params }: { params: Promise<{ token:
               Your items are held for you until {formatBusiness(order.expiresAt, 'h:mm a, d MMM')}.
             </p>
           )}
-          <p className="mt-2 text-xs text-muted">{settings.pricesSubjectToChangeNote}</p>
         </Card>
 
         <OrderSummaryCard order={order} />

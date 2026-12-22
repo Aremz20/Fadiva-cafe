@@ -46,7 +46,7 @@ export default async function SectionPage({ params, searchParams }: PageProps) {
         <p className="mt-3 text-muted">{meta.description}</p>
       </header>
 
-      <div className="mt-6 grid gap-6 sm:mt-10 lg:gap-8 lg:grid-cols-[260px_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <CatalogToolbar categories={categories} />
         </aside>
