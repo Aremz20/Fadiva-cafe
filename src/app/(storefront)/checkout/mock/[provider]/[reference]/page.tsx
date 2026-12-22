@@ -8,7 +8,8 @@ import type { PaymentProviderKind } from '@/server/payments/types';
 export const dynamic = 'force-dynamic';
 
 /**
- * Simulated hosted-checkout page. Only reachable when PAYMENTS_MOCK=1. Stands in
+ * Simulated hosted-checkout page for local development. 404s in every production
+ * build (see mockAllowed() in src/env.ts), whatever the configuration. Stands in
  * for the OPay / Monnify hosted payment UI so the full pipeline can be tested.
  */
 export default async function MockCheckoutPage({
@@ -34,7 +35,7 @@ export default async function MockCheckoutPage({
         <p className="eyebrow">{kind === 'OPAY' ? 'OPay' : 'Moniepoint'} · simulated checkout</p>
         <h1 className="mt-2 text-2xl">{formatNaira(tx.amountKobo)}</h1>
         <p className="mt-1 text-sm text-muted">
-          Order {tx.order.orderNumber} · ref {decoded}
+          Order {tx.order.orderNumber} · <span className="break-all">ref {decoded}</span>
         </p>
         <div className="mt-6">
           <MockCheckout provider={kind} reference={decoded} />

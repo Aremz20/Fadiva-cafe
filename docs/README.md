@@ -1,26 +1,30 @@
-# Fadiva — documentation index
+# Documentation
 
-| Doc | Read it when you want to… |
+**Start with [HANDOVER.md](HANDOVER.md).**
+
+| Launching | |
 |---|---|
-| [HANDOVER.md](HANDOVER.md) | **Start here.** Current state, what's real vs. unverified, first-day checklist, what must be transferred outside git. |
-| [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) | Understand the business, users, product vision and intended end state. |
-| [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) | See how the pieces fit: layers, diagrams, data flows, module map. |
-| [FEATURES.md](FEATURES.md) | Know exactly what is **built / partial / not built**. |
-| [DATABASE.md](DATABASE.md) | Models, relations, enums, money conventions, **unused** schema. |
-| [API_AND_ROUTES.md](API_AND_ROUTES.md) | Every page, route handler and server action, with auth requirements. |
-| [INTEGRATIONS.md](INTEGRATIONS.md) | OPay, Monnify, notifications, storage — status and how each works. |
-| [AUTH_AND_SECURITY.md](AUTH_AND_SECURITY.md) | Auth model, RBAC, security controls and their gaps. |
-| [ENVIRONMENT.md](ENVIRONMENT.md) | Every env var: purpose, required/optional, gotchas. |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Set up a machine, run, debug, common failures. |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Hosting plan and the sandbox → live checklist. |
-| [TESTING.md](TESTING.md) | What is tested, how, and the gaps. |
-| [DECISIONS.md](DECISIONS.md) | Why things are the way they are (ADR log). |
-| [DEVELOPMENT_HISTORY.md](DEVELOPMENT_HISTORY.md) | How the project was built, step by step. |
-| [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Verified defects, risks and tech debt, prioritised. |
-| [ROADMAP.md](ROADMAP.md) | What is left to go live, in priority order. |
-| [AI_DEVELOPMENT.md](AI_DEVELOPMENT.md) | Claude Code setup in this repo; how to onboard a new Claude account. |
-| [claude-memory/](claude-memory/) | Verbatim copy of the previous Claude session's memory notes. |
+| [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) | What is ready, what is not, what the owner must provide |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Set up, release, smoke checklist, rollback, backups, monitoring |
+| [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) | Every setting |
+| [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Limits and technical debt |
+| [ROADMAP.md](ROADMAP.md) | What could come next |
 
-Root files: [`../README.md`](../README.md) (setup + payments + security summary), [`../CLAUDE.md`](../CLAUDE.md) (agent instructions), [`../.env.example`](../.env.example).
+| Working on the code | |
+|---|---|
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Set up a computer, daily commands, common problems |
+| [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) | How it fits together |
+| [DATABASE.md](DATABASE.md) | Tables and rules |
+| [API_AND_ROUTES.md](API_AND_ROUTES.md) | Pages, routes and actions |
+| [INTEGRATIONS.md](INTEGRATIONS.md) | Payments, messages, storage |
+| [AUTH_AND_SECURITY.md](AUTH_AND_SECURITY.md) | Permissions and protections |
+| [TESTING.md](TESTING.md) | What is tested, and what is not |
+| [FEATURES.md](FEATURES.md) | What exists |
+| [DECISIONS.md](DECISIONS.md) | Why it is the way it is |
 
-> Every claim in these docs was checked against the code at handover (HEAD of `main`). Where something is **not verified** (e.g. real provider APIs) the doc says so explicitly.
+| Background | |
+|---|---|
+| [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) | The business and its users |
+| [DEVELOPMENT_HISTORY.md](DEVELOPMENT_HISTORY.md) | How it was built |
+| [AI_DEVELOPMENT.md](AI_DEVELOPMENT.md) | Using Claude Code here |
+| [claude-memory/](claude-memory/) | Notes from the first build, August 2026. Kept as a record; out of date in places |

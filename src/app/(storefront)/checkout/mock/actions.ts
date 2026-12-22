@@ -1,37 +1,35 @@
 'use server';
 
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { z } from 'zod';
 import { paymentsMockEnabled } from '@/env';
 import { prisma } from '@/lib/prisma';
+import { mockWebhook } from '@/server/payments/mock';
 import { ingestWebhook } from '@/server/payments/service';
-import type { PaymentProviderKind } from '@/server/payments/types';
 
-export type MockDecision = 'success' | 'fail' | 'abandon';
+export type MockDecision = 'success' | 'underpay' | 'fail' | 'abandon';
+
+const schema = z.object({
+  provider: z.enum(['OPAY', 'MONNIFY']),
+  reference: z.string().min(8).max(100),
+  decision: z.enum(['success', 'underpay', 'fail', 'abandon']),
+});
 
 /**
- * Records the simulated customer decision on the PaymentTransaction, then feeds
- * a synthetic webhook through the real ingest pipeline (signature check,
- * idempotency, server-side verify, order transition). Finally redirects to the
- * normal return page — exactly as a real provider redirect would.
+ * Local development only. Feeds the chosen outcome through the real ingest
+ * pipeline (signature check, idempotency, server-side verify, order change),
+ * then goes to the normal return page, as a real provider redirect would.
  */
-export async function decideMockPayment(
-  provider: PaymentProviderKind,
-  reference: string,
-  decision: MockDecision,
-): Promise<void> {
-  if (!paymentsMockEnabled) redirect('/');
+export async function decideMockPayment(provider: string, reference: string, decision: MockDecision): Promise<void> {
+  if (!paymentsMockEnabled) notFound();
+  const input = schema.parse({ provider, reference, decision });
 
-  const tx = await prisma.paymentTransaction.findFirst({
-    where: { provider, providerReference: reference },
+  const tx = await prisma.paymentTransaction.findUnique({
+    where: { provider_providerReference: { provider: input.provider, providerReference: input.reference } },
+    select: { id: true },
   });
-  if (!tx) redirect('/');
+  if (!tx) notFound();
 
-  // The decision travels in the webhook payload and is persisted as a
-  // PaymentWebhookEvent; MockPaymentProvider.verify() reads it back from there.
-  await ingestWebhook(provider, {
-    rawBody: JSON.stringify({ reference, decision }),
-    headers: new Headers({ 'content-type': 'application/json' }),
-  });
-
-  redirect(`/checkout/return?ref=${encodeURIComponent(reference)}`);
+  await ingestWebhook(input.provider, mockWebhook({ reference: input.reference, decision: input.decision }));
+  redirect(`/checkout/return?ref=${encodeURIComponent(input.reference)}`);
 }

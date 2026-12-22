@@ -1,5 +1,6 @@
 import 'server-only';
-import { env } from '@/env';
+import { createHmac } from 'node:crypto';
+import { env, paymentsMockEnabled } from '@/env';
 import { prisma } from '@/lib/prisma';
 import {
   type InitiatePaymentInput,
@@ -7,11 +8,12 @@ import {
   type NormalizedPaymentStatus,
   type PaymentProvider,
   type PaymentProviderKind,
+  type VerifyPaymentInput,
   type VerifyPaymentResult,
   type WebhookInput,
   type WebhookParseResult,
 } from './types';
-import { sha256Hex } from './util';
+import { safeEqualHex, sha256Hex } from './util';
 
 /**
  * Simulated payment provider for local development (PAYMENTS_MOCK=1).
@@ -22,9 +24,9 @@ import { sha256Hex } from './util';
  * still calls verify() and checks the amount before the order is marked paid.
  * Only the outbound HTTP to OPay / Monnify is replaced.
  *
- * The customer's choice is carried in the synthetic webhook payload and
- * persisted as a PaymentWebhookEvent; verify() reads it back from there (a
- * store neither the orchestrator nor anything else overwrites).
+ * Production cannot reach this class: env.ts refuses to boot with the flag on,
+ * `paymentsMockEnabled` is false in any production build, and the constructor
+ * below throws if something still tries.
  */
 const DECISION_STATUS: Record<string, NormalizedPaymentStatus> = {
   success: 'PAID',
@@ -35,71 +37,77 @@ const DECISION_STATUS: Record<string, NormalizedPaymentStatus> = {
   abandon: 'ABANDONED',
   pending: 'PENDING',
 };
+const SIGNATURE_HEADER = 'x-fadiva-mock-signature';
+
+/** Build a signed synthetic webhook, so the public endpoint is not wide open even in dev. */
+export function mockWebhook(body: { reference: string; decision: string; nonce?: string }): WebhookInput {
+  const rawBody = JSON.stringify(body);
+  return {
+    rawBody,
+    headers: new Headers({
+      'content-type': 'application/json',
+      [SIGNATURE_HEADER]: createHmac('sha256', env.AUTH_SECRET).update(rawBody).digest('hex'),
+    }),
+  };
+}
 
 export class MockPaymentProvider implements PaymentProvider {
-  constructor(readonly kind: PaymentProviderKind) {}
+  constructor(readonly kind: PaymentProviderKind) {
+    if (!paymentsMockEnabled || env.NODE_ENV === 'production') {
+      throw new Error('Mock payments are not available in this environment.');
+    }
+  }
 
   isConfigured(): boolean {
     return true;
   }
 
   async initiate(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {
-    const checkoutUrl = `${env.NEXT_PUBLIC_APP_URL}/checkout/mock/${this.kind.toLowerCase()}/${encodeURIComponent(
-      input.reference,
-    )}`;
     return {
       providerReference: input.reference,
-      providerTransactionId: `MOCK-${this.kind}-${Date.now()}`,
-      checkoutUrl,
-      raw: { mock: true, ...input },
+      providerTransactionId: `MOCK-${this.kind}-${sha256Hex(input.reference).slice(0, 12)}`,
+      checkoutUrl: `${env.NEXT_PUBLIC_APP_URL}/checkout/mock/${this.kind.toLowerCase()}/${encodeURIComponent(input.reference)}`,
+      raw: { mock: true, reference: input.reference, amountKobo: input.amountKobo },
     };
   }
 
-  async verify(reference: string): Promise<VerifyPaymentResult> {
-    const tx = await prisma.paymentTransaction.findFirst({
-      where: {
-        provider: this.kind,
-        OR: [{ providerReference: reference }, { providerTransactionId: reference }],
-      },
+  async verify({ reference }: VerifyPaymentInput): Promise<VerifyPaymentResult> {
+    const tx = await prisma.paymentTransaction.findUnique({
+      where: { provider_providerReference: { provider: this.kind, providerReference: reference } },
     });
-    if (!tx) {
-      return { status: 'PENDING', amountPaidKobo: null, currency: 'NGN', providerTransactionId: null, raw: { mock: true } };
-    }
-
-    const lastEvent = await prisma.paymentWebhookEvent.findFirst({
-      where: { provider: this.kind, rawPayload: { path: ['reference'], equals: tx.providerReference } },
-      orderBy: { receivedAt: 'desc' },
-    });
-    const decision =
-      (lastEvent?.rawPayload as { decision?: string } | null)?.decision ?? 'pending';
+    const lastEvent = tx
+      ? await prisma.paymentWebhookEvent.findFirst({
+          where: { provider: this.kind, rawPayload: { path: ['reference'], equals: reference } },
+          orderBy: { receivedAt: 'desc' },
+        })
+      : null;
+    const decision = (lastEvent?.rawPayload as { decision?: string } | null)?.decision ?? 'pending';
     const status = DECISION_STATUS[decision] ?? 'PENDING';
-
-    const amountPaidKobo =
-      status !== 'PAID'
-        ? null
-        : decision === 'underpay'
-          ? Math.max(0, tx.amountKobo - 5000)
-          : tx.amountKobo;
 
     return {
       status,
-      amountPaidKobo,
+      reference,
+      amountPaidKobo:
+        !tx || status !== 'PAID' ? null : decision === 'underpay' ? Math.max(0, tx.amountKobo - 5000) : tx.amountKobo,
       currency: 'NGN',
-      providerTransactionId: tx.providerTransactionId,
+      providerTransactionId: tx?.providerTransactionId ?? null,
       raw: { mock: true, decision },
     };
   }
 
   async handleWebhook(input: WebhookInput): Promise<WebhookParseResult> {
-    const body = JSON.parse(input.rawBody) as { reference?: string; decision?: string };
-    const decision = body.decision ?? 'pending';
-
+    let body: { reference?: string; decision?: string } = {};
+    try {
+      body = JSON.parse(input.rawBody) ?? {};
+    } catch {
+      // falls through as an unsigned event
+    }
+    const expected = createHmac('sha256', env.AUTH_SECRET).update(input.rawBody).digest('hex');
     return {
-      // Mock webhooks are trusted by construction (same-origin server action).
-      signatureValid: true,
-      eventId: `mock:${this.kind}:${body.reference}:${decision}:${sha256Hex(input.rawBody)}`,
+      signatureValid: safeEqualHex(expected, input.headers.get(SIGNATURE_HEADER) ?? ''),
+      eventId: `mock:${this.kind}:${sha256Hex(input.rawBody)}`,
       reference: body.reference ?? null,
-      status: DECISION_STATUS[decision] ?? 'PENDING',
+      status: DECISION_STATUS[body.decision ?? 'pending'] ?? 'PENDING',
       amountPaidKobo: null, // verify() supplies the authoritative amount
       providerTransactionId: null,
       raw: body,

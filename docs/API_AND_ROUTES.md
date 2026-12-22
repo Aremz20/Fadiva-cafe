@@ -1,86 +1,61 @@
-# Routes, route handlers & server actions
+# Pages, routes and actions
 
-Fadiva has **no REST/GraphQL API for its own UI**: pages are Server Components and mutations are Server Actions. The only HTTP endpoints are Auth.js, the payment webhook and a CSV export.
+The site has no public API. Pages read on the server and forms use Server Actions.
 
-## Pages — storefront (`src/app/(storefront)`, public)
+## Shop (public)
 
-| URL | File | Purpose |
-|---|---|---|
-| `/` | `page.tsx` | Home: hero + café backdrop, 3 sections, brand story, featured (6) |
-| `/{supermarket\|cafe\|restaurant}` | `[section]/page.tsx` | Browse; `?category=<slug>&q=<text>`; invalid section → 404 |
-| `/{section}/{slug}` | `[section]/[slug]/page.tsx` | Product detail; unavailable → 404 |
-| `/cart` | `cart/page.tsx` | Client cart |
-| `/checkout` | `checkout/page.tsx` | 3-step flow (settings + pickup locations/slots loaded server-side) |
-| `/checkout/payment/{orderNumber}` | `checkout/payment/[orderNumber]` | Pick OPay/Moniepoint; redirects to confirmation if not `PENDING_PAYMENT` |
-| `/checkout/return?ref=` | `checkout/return` | Provider return URL → server-side `confirmPaymentByReference` → redirect/status |
-| `/checkout/confirmation/{orderNumber}` | `checkout/confirmation/...` | Receipt/status. **Anyone with the order number can view it** (no email check; order numbers are guessable sequences — see KNOWN_ISSUES) |
-| `/checkout/mock/{provider}/{reference}` | `checkout/mock/...` | Simulated hosted checkout. 404 unless `PAYMENTS_MOCK=1` and not live |
-| `/track?order=&email=` | `track/page.tsx` | Guest lookup (order number + case-insensitive email) → status, timeline, reorder |
-| `/login` | `login/` | **Staff** sign-in (rate-limited). Customers don't use it |
-| `/join?token=` | `join/` | Accept staff invite → set name/password → signed in as invited role |
+| Address | Notes |
+|---|---|
+| `/` | Home |
+| `/supermarket`, `/cafe`, `/restaurant` | `?category=` and `?q=`. The list lives in `[section]/(list)` so that missing pages can answer 404 |
+| `/{section}/{slug}` | Product |
+| `/cart`, `/checkout` | |
+| `/checkout/payment/{token}` | Choose a provider |
+| `/checkout/return?ref=` | Where providers send customers back. Asks the provider, then goes to the order |
+| `/checkout/mock/…` | Simulated provider. 404 unless mock payments are on |
+| `/order/{token}` | The customer's order. Private link |
+| `/track` | Order number and email |
+| `/privacy`, `/terms`, `/delivery`, `/refunds`, `/contact` | |
+| `/login`, `/join?token=` | Staff |
 
-## Pages — admin (`src/app/admin`, ADMIN or STAFF; layout calls `requireStaff()`)
+## Dashboard (staff)
 
-| URL | Who | Notes |
-|---|---|---|
-| `/admin` | staff+ | Dashboard |
-| `/admin/orders`, `/admin/orders/{orderNumber}` | staff+ | **All sections, regardless of a staff member's `sectionScopes`** |
-| `/admin/catalog` | staff+ | Section cards limited to the user's manageable sections |
-| `/admin/catalog/{section}` · `/new` · `/{slug}` | section-scoped | `canManageSection` else 404 |
-| `/admin/catalog/bulk-prices` | section-scoped rows | |
-| `/admin/inventory` | section-scoped | |
-| `/admin/customers`, `/admin/customers/{email}` | staff+ | Guest customers grouped by email |
-| `/admin/payments` | staff+ | Ledger + filters |
-| `/admin/reports` | staff+ | Charts/tables |
-| `/admin/staff` | **ADMIN only** (`requireAdmin`) | non-admin → redirect `/admin?error=forbidden` |
-| `/admin/settings` | **ADMIN only** | |
+`/admin`, `/admin/orders`, `/admin/orders/{number}`, `/admin/catalog`, `/admin/catalog/{section}` (`/new`, `/{slug}`, `/categories`), `/admin/catalog/bulk-prices`, `/admin/inventory`, `/admin/customers`, `/admin/customers/{email}`, `/admin/payments`, `/admin/reports`, `/admin/account`.
+Administrators only: `/admin/staff`, `/admin/settings`.
+
+What staff see depends on their sections: [AUTH_AND_SECURITY.md](AUTH_AND_SECURITY.md).
 
 ## Route handlers
 
-| Method + path | File | Behaviour |
+| Route | Who | Answers |
 |---|---|---|
-| `GET/POST /api/auth/[...nextauth]` | `api/auth/[...nextauth]/route.ts` | Auth.js handlers (Node runtime) |
-| `POST /api/payments/{opay\|monnify\|moniepoint}/webhook` | `api/payments/[provider]/webhook/route.ts` | Node runtime, raw body. Returns **401** bad signature · **200** `{deduped:true}` duplicate · **202** no reference · **200** `{ok,outcome}` processed · **200** `{error:'internal error'}` on exception (⚠️ never retried — KNOWN_ISSUES P1). |
-| `GET /admin/payments/export` | `admin/payments/export/route.ts` | CSV; **403** unless ADMIN/STAFF; honours `provider,status,section,from,to`; max 5000 rows |
+| `POST /api/payments/{opay,monnify,moniepoint}/webhook` | Providers | 200 done or already done · 401 bad signature · 404 unknown provider · 5xx try again |
+| `GET /api/cron/maintenance` | Scheduler, `Authorization: Bearer $CRON_SECRET` | 200 with a summary · 401 · 503 if no secret is set |
+| `GET /api/health` | Anyone | 200 or 503 |
+| `POST /api/admin/uploads` | Staff of that section | The photo's address |
+| `GET /admin/orders/export`, `/admin/payments/export`, `/admin/reports/export` | Staff | CSV, limited to what they may see |
+| `/api/auth/*` | Auth.js | |
 
-Middleware (`middleware.ts`): matcher `/admin/:path*`; `authorized()` allows only `ADMIN`/`STAFF` (unauthenticated → redirected to `/login?callbackUrl=…`). Note the export route is under `/admin` so it's also edge-gated *and* checks the session itself.
+## Server actions
 
-## Server Actions
+| File | Actions | Who |
+|---|---|---|
+| `checkout/actions.ts` | `placeOrder`, `refreshCart` | Anyone, limited |
+| `checkout/payment/actions.ts` | `startPayment` | Holder of the order link, limited |
+| `checkout/mock/actions.ts` | `decideMockPayment` | Local only |
+| `track/actions.ts` | `trackOrder` | Anyone, limited |
+| `login/actions.ts`, `join/actions.ts` | `authenticate`, `acceptInvite` | Anyone, limited |
+| `admin/orders/actions.ts` | `updateOrderStatus`, `confirmWhatsapp`, `recheckPayment`, `resolveAttention`, `resendNotification` | Staff who have every section in the order |
+| | `updateRefund`, `recordTransfer` | Administrators |
+| `admin/catalog/actions.ts` | `saveProduct`, `toggleAvailability`, `bulkUpdatePrices`, `saveCategory`, `deleteCategory` | Staff of that section |
+| `admin/inventory/actions.ts` | `adjustStock` | Staff of that section |
+| `admin/customers/[email]/actions.ts` | `saveCustomerNote` | Staff who can see that customer |
+| `admin/account/actions.ts` | `changePassword` | Yourself |
+| `admin/settings/actions.ts` | `saveSettings`, `savePickupLocation` | Administrators |
+| `admin/staff/actions.ts` | `setStaffRole`, `inviteStaff`, `sendPasswordReset`, `cancelInvite` | Administrators |
 
-| Action | File | Guard | Rate limit | Does |
-|---|---|---|---|---|
-| `placeOrder(payload)` | `checkout/actions.ts` | public | 12 / 5 min / IP | Zod-parse → `createPendingOrder` |
-| `startPayment(orderNumber, provider)` | `checkout/payment/actions.ts` | public | 20 / 5 min / IP | Order must be `PENDING_PAYMENT` → `initiatePaymentForOrder` → checkout URL |
-| `decideMockPayment(provider, ref, decision)` | `checkout/mock/actions.ts` | **env flag only** (`PAYMENTS_MOCK` && !live); **no auth** | – | Feeds a synthetic webhook through the real ingest path, redirects to return page |
-| `authenticate(prev, form)` | `login/actions.ts` | public | 8 / 10 min / IP | `signIn('credentials')` |
-| `acceptInvite(prev, form)` | `join/actions.ts` | invite token | **none** | Validates token/expiry → upserts user with invited role → `signIn` |
-| `signOutAction()` | `admin/actions.ts` | – | – | |
-| `saveProduct(prev, form)` | `admin/catalog/actions.ts` | staff + `canManageSection` | – | Create/update product; **replaces all option groups** each save; audit |
-| `toggleAvailability(form)` | same | staff + scope | – | |
-| `bulkUpdatePrices(form)` | same | staff + per-row scope | – | Fields named `price:<productId>` (₦) |
-| `adjustStock(form)` | `admin/inventory/actions.ts` | staff + scope | – | delta or set; `InventoryLog` + audit |
-| `updateOrderStatus(form)` | `admin/orders/actions.ts` | staff (no scope check) | – | Status event + audit + restock on paid-cancel + `notifyOrderStatus` |
-| `flagTransaction(form)` | same | staff (no scope check) | – | `REFUND_REQUESTED` / `VOIDED` + audit |
-| `saveCustomerNote(form)` | `admin/customers/[email]/actions.ts` | staff | – | upsert/delete `CustomerNote` |
-| `saveSettings(prev, form)` | `admin/settings/actions.ts` | **admin** | – | upsert singleton Settings; revalidates `/checkout` |
-| `setStaffRole(form)` | `admin/staff/actions.ts` | **admin** | – | Cannot change own role; STAFF scopes from comma list |
-| `inviteStaff(prev, form)` | same | **admin** | – | Creates `StaffInvite`; returns link `${NEXT_PUBLIC_APP_URL}/join?token=…` |
+## Formats
 
-## Checkout payload (`src/lib/checkout-schema.ts`)
-
-```ts
-{
-  items: [{ productId, quantity (1–99), optionValueIds: string[] }],  // NO prices accepted
-  customerName, email, phone (/^[0-9+()\-\s]{7,20}$/), customerNote?,
-  fulfillmentType: 'DELIVERY' | 'PICKUP',
-  delivery?: { line1, line2?, city, area?, landmark? },   // required when DELIVERY
-  pickup?:   { pickupLocationId, pickupSlot (ISO datetime) } // required when PICKUP
-}
-```
-Server checks (`createPendingOrder`): product exists & available · stock ≥ qty (if tracked) · required/min/max option rules · option value available · delivery/pickup enabled in Settings · pickup location active · slot ∈ generated slots · then `calculateOrderTotal` and persist with a per-day order number (retry ×3 on collision).
-
-## Reference formats
-
-- Order number: `FDV-YYYYMMDD-NNNN` (server-local date; NNNN = today's order count + 1).
-- Payment reference: `FDV-{orderNumber}-{OPAY|MONNIFY}` upper-cased → e.g. `FDV-FDV-20260830-0001-OPAY`. The return page infers the provider from the `-MONNIFY` suffix.
-- Cart `localStorage` key: `fadiva-cart-v1`; line key = `productId` + sorted option value ids.
+- Order number: `FDV-YYYYMMDD-XXXXX`, Lagos date and a random ending. Not a secret, and opens nothing by itself.
+- Payment reference: the order number, `OP` or `MN`, and a random ending. New for every attempt.
+- Checkout sends product ids, quantities and option ids. Never prices.

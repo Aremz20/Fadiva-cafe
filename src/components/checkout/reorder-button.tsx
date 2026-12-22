@@ -1,62 +1,54 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { RotateCcw } from 'lucide-react';
+import { Loader2, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
+import { refreshCart } from '@/app/(storefront)/checkout/actions';
 import { Button } from '@/components/ui/button';
-import { makeLineKey, useCart, type CartSelectedOption } from '@/lib/cart-store';
-import type { SectionSlug } from '@/lib/sections';
+import { useCart } from '@/lib/cart-store';
 
-export interface ReorderLine {
+export interface ReorderItem {
   productId: string;
-  slug: string;
-  section: SectionSlug;
-  name: string;
-  unitPriceKobo: number;
-  optionsTotalKobo: number;
   quantity: number;
-  available: boolean;
-  maxQuantity?: number;
-  selectedOptions: CartSelectedOption[];
+  optionValueIds: string[];
 }
 
-export function ReorderButton({ lines }: { lines: ReorderLine[] }) {
+/** Puts a past order back in the cart at today's prices, leaving out what is no longer sold. */
+export function ReorderButton({ items }: { items: ReorderItem[] }) {
   const router = useRouter();
   const addLine = useCart((s) => s.addLine);
-  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
-  const available = lines.filter((l) => l.available);
-  const skipped = lines.length - available.length;
+  async function reorder() {
+    setBusy(true);
+    setMessage(null);
+    const lines = await refreshCart(items).catch(() => null);
+    const usable = lines?.flatMap((l) => (l.ok ? [l.line] : [])) ?? [];
+    setBusy(false);
+    if (!lines) return setMessage('We could not check those items. Please try again.');
+    if (usable.length === 0) return setMessage('None of these items are available right now.');
+    usable.forEach(addLine);
+    if (usable.length === items.length) return router.push('/cart');
+    setMessage(
+      `${usable.length} of ${items.length} items added. The rest are unavailable or their options have changed.`,
+    );
+  }
 
   return (
     <div>
-      <Button
-        onClick={() => {
-          for (const l of available) {
-            addLine({
-              key: makeLineKey(l.productId, l.selectedOptions),
-              productId: l.productId,
-              slug: l.slug,
-              section: l.section,
-              name: l.name,
-              imageUrl: null,
-              unitPriceKobo: l.unitPriceKobo,
-              optionsTotalKobo: l.optionsTotalKobo,
-              selectedOptions: l.selectedOptions,
-              quantity: l.quantity,
-              maxQuantity: l.maxQuantity,
-            });
-          }
-          setDone(true);
-          router.push('/cart');
-        }}
-        disabled={available.length === 0 || done}
-      >
-        <RotateCcw className="h-4 w-4" />
-        {done ? 'Added to cart' : 'Reorder these items'}
+      <Button variant="outline" onClick={reorder} disabled={busy}>
+        {busy ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+        )}
+        Order these again
       </Button>
-      {skipped > 0 && (
-        <p className="mt-1 text-xs text-muted">{skipped} item(s) are no longer available and were skipped.</p>
+      {message && (
+        <p role="status" className="mt-2 text-sm text-muted">
+          {message}
+        </p>
       )}
     </div>
   );

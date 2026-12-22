@@ -1,17 +1,21 @@
-import NextAuth from 'next-auth';
+import NextAuth, { CredentialsSignin } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
-import Google from 'next-auth/providers/google';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { env } from '@/env';
-import { prisma } from '@/lib/prisma';
 import { authConfig } from '@/auth.config';
+import { prisma } from '@/lib/prisma';
+import { checkPassword } from '@/server/passwords';
+import { limits } from '@/server/rate-limit';
 
 const credentialsSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().trim().toLowerCase().max(200).pipe(z.email()),
+  password: z.string().min(1).max(200),
 });
 
+export class TooManyAttempts extends CredentialsSignin {
+  override code = 'too_many_attempts';
+}
+
+/** Staff and administrators only. Customers check out as guests and have no accounts. */
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
@@ -20,64 +24,44 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(raw) {
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
+        const { email, password } = parsed.data;
 
-        const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-        if (!user?.passwordHash) return null;
+        // Counted here rather than in the login form's action, because
+        // /api/auth/callback/credentials can be called without the form.
+        if (!(await limits.login(email)).ok) throw new TooManyAttempts();
 
-        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
-        if (!valid) return null;
+        const user = await prisma.user.findUnique({ where: { email } });
+        const valid = await checkPassword(password, user?.passwordHash ?? null);
+        if (!user || !valid || user.role === 'CUSTOMER') return null;
 
         return {
           id: user.id,
           email: user.email,
           name: user.name,
-          image: user.image,
           role: user.role,
           sectionScopes: user.sectionScopes,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
-    ...(env.AUTH_GOOGLE_ID && env.AUTH_GOOGLE_SECRET
-      ? [
-          Google({
-            clientId: env.AUTH_GOOGLE_ID,
-            clientSecret: env.AUTH_GOOGLE_SECRET,
-            allowDangerousEmailAccountLinking: true,
-          }),
-        ]
-      : []),
   ],
   callbacks: {
     ...authConfig.callbacks,
-    async signIn({ user, account }) {
-      // For Google logins, upsert a customer profile so orders/addresses attach.
-      if (account?.provider === 'google' && user.email) {
-        await prisma.user.upsert({
-          where: { email: user.email },
-          update: { name: user.name ?? undefined, image: user.image ?? undefined },
-          create: { email: user.email, name: user.name, image: user.image, role: 'CUSTOMER' },
-        });
-      }
-      return true;
-    },
     async jwt({ token, user }) {
-      // On first sign-in `user` is set; afterwards refresh role from the DB so
-      // a promotion to STAFF/ADMIN takes effect without re-login.
-      if (user) {
-        token.id = user.id;
-        token.role = user.role;
-        token.sectionScopes = user.sectionScopes ?? [];
-      } else if (token.email) {
-        const fresh = await prisma.user.findUnique({
-          where: { email: token.email },
-          select: { id: true, role: true, sectionScopes: true },
-        });
-        if (fresh) {
-          token.id = fresh.id;
-          token.role = fresh.role;
-          token.sectionScopes = fresh.sectionScopes;
-        }
-      }
+      if (user) return authConfig.callbacks.jwt({ token, user } as Parameters<typeof authConfig.callbacks.jwt>[0]);
+
+      // Every request re-reads the account, so removing someone, changing their
+      // sections or resetting their password takes effect on their next click.
+      const fresh = await prisma.user.findUnique({
+        where: { id: String(token.id ?? '') },
+        select: { name: true, email: true, role: true, sectionScopes: true, sessionVersion: true },
+      });
+      if (!fresh || fresh.role === 'CUSTOMER' || fresh.sessionVersion !== (token.sessionVersion ?? 0)) return null;
+
+      token.name = fresh.name;
+      token.email = fresh.email;
+      token.role = fresh.role;
+      token.sectionScopes = fresh.sectionScopes;
       return token;
     },
   },

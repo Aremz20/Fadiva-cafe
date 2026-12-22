@@ -1,69 +1,73 @@
-# Fadiva — handover
+# Handover
 
-This repository is self-contained: with it, a new developer or Claude account can understand, run, debug and finish Fadiva **without** the original Claude session or the original computer. This page tells you what you have, what you don't, and what to do first.
+22 December 2026, branch `production-readiness`. Read this first, then [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
-## 1. State of the project in one paragraph
+## Where things stand
 
-Fadiva is a **feature-complete v1** of an online ordering site + admin dashboard for a Nigerian supermarket/café/restaurant brand. It runs end-to-end locally (browse → mixed cart → guest checkout → delivery/pickup → pay → confirmation → admin fulfilment) **using a simulated payment provider**. It has **never been deployed**, never talked to real OPay/Monnify servers, never sent a real email/SMS, and contains **placeholder catalog data**. Typecheck is clean and 31/31 unit tests pass (re-verified during handover). The payment-pipeline smoke test (`npm run smoke:payment`) last passed at the end of the build on 2026-08-30; it was **not** re-run during handover because it deletes all `PaymentWebhookEvent`/`AuditLog` rows in the target DB — re-run it yourself on a disposable local DB. Remaining work is mostly *integration, content and deployment* — see [ROADMAP.md](ROADMAP.md).
+The site and dashboard are complete and tested on a local stack with simulated payments. **Nothing is deployed, no live credential was used, and OPay and Monnify are still untested against their real sandboxes.** What remains needs accounts, keys and content from the owner.
 
-## 2. What is real vs. unverified
+## What changed
 
-| Area | Status |
+### Security problems found and fixed
+
+1. **Every order was public.** Anyone could read all orders, with names, without signing in, by asking for a dashboard page without its layout. Confirmed by running the original code. The middleware meant to guard `/admin` had never run: Next.js ignores `middleware.ts` in the project root when the app lives in `src/`.
+2. **Mock payments could run in production**, letting anyone mark an order paid. The app now refuses to build or start.
+3. **Order pages opened by guessable number**, showing name, phone and address. They now open by a 256-bit secret link. `/track` also accepted `%` as an email and opened any order.
+4. **Staff limits had gaps.** Staff could edit another section's products by claiming it as their own, and saw every section's orders, payments, customers and exports. Every page, action and download now checks for itself.
+5. **An unpaid order could be marked paid** by a staff member posting the status.
+6. **Forged webhooks could block real ones.** They were stored under the real payment's id.
+7. **Sign-in:** the rate limit could be bypassed, `callbackUrl` could send staff to another site, removed staff kept working sessions, and Google sign-in could take over accounts (removed).
+8. **Known default passwords** could be seeded into a shared database. The seed now refuses anything that is not local.
+9. 27 known vulnerabilities in dependencies, 7 of them critical. Now 0.
+
+### Payment bugs that would have broken real payments
+
+- **OPay:** wrong webhook signature method, so every genuine webhook would have been rejected; wrong field in the create request; wrong id in status checks; wrong sandbox address.
+- **Monnify:** amounts arrive as text, so every payment would have been judged the wrong amount.
+- Failed webhooks were answered "OK" and never retried. A second attempt reused the first one's reference, which providers refuse.
+- Money arriving after an order was cancelled vanished silently. It is now flagged for a refund.
+
+### Added
+
+WhatsApp checkout with attendant confirmation · stock held while an order is unpaid, with expiry · refund recording · Resend, Termii and Cloudflare R2 · photo uploads · category and pickup-location editors · password change and reset · order, payment and report downloads · scheduled payment checks · privacy, terms, delivery, refund and contact pages · error reporting · CI workflow.
+
+### Other bugs fixed
+
+Lagos time everywhere (it used UTC) · carts re-priced when reopened · "Order again" works · saving a product no longer overwrites stock · "Available" can be unticked · forms keep what you typed after an error · catalogue no longer wider than a phone screen · missing pages answer 404 · several contrast failures in the dashboard.
+
+## Database
+
+One new migration, `20261222120000_production_hardening`. It only adds. Existing orders get private links, unpaid ones get an expiry, negative stock is set to 0 with a log entry, and staff invites already sent keep working. Apply it **before** releasing the code: `npm run prisma:deploy`.
+
+## Results on the final code
+
+| Check | Result |
 |---|---|
-| Storefront, cart, checkout, order creation, `/track` | ✅ Built and exercised in a browser |
-| Server-side re-pricing, totals, packaging/delivery fee logic | ✅ Built, unit-tested |
-| Payment orchestration (webhook ingest, idempotency, verify, amount check, stock drawdown) | ✅ Built; verified by `npm run smoke:payment` **against the mock provider only** |
-| **OPay / Monnify HTTP clients** (`opay.ts`, `monnify.ts`) | ⚠️ **Written from provider docs; NEVER run against a real sandbox.** Endpoint paths, headers, signatures and payload shapes must be verified. |
-| Admin dashboard (orders, catalog, inventory, payments, reports, staff, settings, customers) | ✅ Built and click-tested as admin and as a section-scoped staff user |
-| Customer notifications (email/SMS) | ❌ Console logging only; real drivers are stubs that throw |
-| Image upload / S3 storage | ❌ Interface only; no upload UI/route |
-| Deployment config (Vercel/Docker/CI) | ❌ None exists |
-| Real catalog (café "Delight Menu", supermarket SKUs), real pickup address/hours | ❌ Placeholder seed data |
-| Legal pages (privacy/terms) | ❌ Not built |
+| `npm run typecheck`, `npm run lint` | Clean |
+| `npm test` | 229 pass |
+| `npm run test:e2e` | 42 pass (21 phone, 21 desktop) |
+| `npm run smoke:payment` | SMOKE PASS (simulated providers) |
+| `npm run build` | Passes; refuses mock payments |
+| `npm audit` | 0 vulnerabilities |
 
-## 3. Things that live OUTSIDE git (you must obtain/recreate them)
+Details and gaps: [TESTING.md](TESTING.md).
 
-| Item | Notes |
-|---|---|
-| `.env` values | Never committed. Recreate from `.env.example`. The original `.env` contains only placeholder/dev values (no real secrets). |
-| **Real OPay & Monnify credentials** (sandbox and live) | The owner holds live merchant accounts. **Nothing real is in the repo.** Obtain from the owner/provider dashboards. |
-| Production database | Doesn't exist yet. Namecheap has no managed Postgres → use a VPS Postgres or Neon (see [DEPLOYMENT.md](DEPLOYMENT.md)). |
-| Domain / DNS / hosting accounts | Owner said: Namecheap (domain) + Vercel (app). |
-| Real catalog data, product photos, pickup location/hours, support phone/email | Owner to supply (the "Delight Menu" prices were promised but never delivered). |
-| Local DB contents | Dev data only; recreate with `npm run db:seed`. |
-| Claude memory | Copied to [claude-memory/](claude-memory/). |
-
-## 4. First-day checklist
+## First hour on this project
 
 ```bash
-git clone <repo> && cd <repo>
-cp .env.example .env            # fill DATABASE_URL, DIRECT_DATABASE_URL, AUTH_SECRET; set PAYMENTS_MOCK=1
-npm install                     # if Prisma engines/esbuild are missing: npm approve-scripts
-createdb / start Postgres       # see docs/DEVELOPMENT.md (role needs CREATEDB)
-npm run prisma:migrate          # applies prisma/migrations
-npm run db:seed
-npm run dev                     # http://localhost:3000
-npm run typecheck && npm test && npm run smoke:payment   # all green = healthy
+npm ci && cp .env.example .env
+# Postgres 14+ with a role that may create databases: see DEVELOPMENT.md
+npm run prisma:deploy && npm run db:seed
+npm run dev          # http://localhost:3000, staff at /login
+npm run check        # typecheck, lint, tests
 ```
 
-Then: read [KNOWN_ISSUES.md](KNOWN_ISSUES.md) (**especially the P0s**), then [ROADMAP.md](ROADMAP.md).
+## Rules that protect the money
 
-Seeded logins (local only — **change before seeding any shared DB**): `admin@fadiva.example` / `ChangeMe!Admin1` (ADMIN) and `stock@fadiva.example` / `ChangeMe!Staff1` (STAFF, Supermarket only). Override via `SEED_ADMIN_PASSWORD` / `SEED_STAFF_PASSWORD`.
+These are in [`CLAUDE.md`](../CLAUDE.md) and enforced by tests. Do not relax them without the owner.
 
-## 5. The owner's standing decisions (do not re-litigate)
-
-- **No customer accounts** — guests give name/email/phone; look up orders at `/track`. Auth is staff-only.
-- **Flat delivery fee** (default ₦1,500) and **flat packaging fee** (default ₦200, food orders only). Delivery zones were deferred.
-- **Payments:** OPay + Moniepoint (Monnify), two selectable methods. Sandbox/mocked first; **live only after the owner signs off sandbox testing**, then a small real transaction.
-- **Hosting:** Namecheap (domain) + Vercel; Postgres provider undecided.
-- **Images:** generated SVG illustrations for now; real photos can replace them per product via `imageUrl`.
-- Brand: charcoal + gold `#c9973a`, serif display + sans body, gold cart+fork logo; "prices are subject to change" notice at checkout.
-
-Full rationale in [DECISIONS.md](DECISIONS.md).
-
-## 6. Repo & environment facts
-
-- One repo, one branch (`main`), 13 commits at handover (one per build step), no remote configured at the time of writing, no tags.
-- No Dockerfile, no CI, no `vercel.json`.
-- Originally developed at `/Users/aremufaysal/Fadiva Website` (path contains a space) on macOS, Node 26 / npm 11 (engines say `>=20`), Next 15.5, Prisma 6.19, React 19.
-- Claude assets in the repo: `CLAUDE.md`, `.claude/launch.json` (dev-server preview config), `.claude/commands/verify.md` (added at handover). There were **no** custom agents, skills, hooks or MCP configs to preserve — see [AI_DEVELOPMENT.md](AI_DEVELOPMENT.md).
+1. Money is whole kobo. Never decimals.
+2. The server prices every order. Prices from the browser are ignored.
+3. Only `applyVerifiedPayment()` marks an order paid, after the provider confirms the exact amount.
+4. `PAYMENT_ENV=live` needs the owner's written sign-off.
+5. Customers never need an account.

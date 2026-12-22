@@ -5,6 +5,7 @@ import { canManageSection, requireStaff } from '@/lib/auth-helpers';
 import { isSectionSlug } from '@/lib/sections';
 import { getEditableProduct, sectionCategories } from '@/server/admin/catalog';
 import { sectionEnum } from '@/server/catalog';
+import { uploadsAvailable } from '@/server/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,11 +28,12 @@ export default async function EditProductPage({
 
   return (
     <div>
-      <PageHeader title={`Edit — ${product.name}`} />
+      <PageHeader title={product.name} />
       <ProductForm
         sectionSlug={section}
         sectionEnum={enumValue}
         categories={categories}
+        uploads={uploadsAvailable()}
         product={{
           id: product.id,
           name: product.name,
@@ -50,6 +52,7 @@ export default async function EditProductPage({
           stockOnHand: product.stockOnHand,
           lowStockThreshold: product.lowStockThreshold,
           options: product.options.map((o) => ({
+            id: o.id,
             name: o.name,
             required: o.required,
             minSelect: o.minSelect,

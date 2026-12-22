@@ -29,7 +29,6 @@ export function QuickAddButton({
 
   return (
     <Button
-      size="sm"
       variant={added ? 'outline' : 'primary'}
       className="w-full"
       disabled={disabled}
@@ -50,8 +49,9 @@ export function QuickAddButton({
         setTimeout(() => setAdded(false), 1400);
       }}
     >
-      {added ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-      {added ? 'Added' : 'Add'}
+      {added ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+      <span aria-live="polite">{added ? 'Added' : 'Add'}</span>
+      <span className="sr-only">{product.name}</span>
     </Button>
   );
 }

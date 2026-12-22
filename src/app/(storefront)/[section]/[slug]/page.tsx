@@ -5,7 +5,8 @@ import { ChevronRight } from 'lucide-react';
 import { ProductImage } from '@/components/brand/product-art';
 import { ProductDetailForm } from '@/components/catalog/product-detail-form';
 import { Badge } from '@/components/ui/primitives';
-import { isSectionSlug, SECTION_META, type SectionSlug } from '@/lib/sections';
+import { isFoodSection, isSectionSlug, SECTION_META, type SectionSlug } from '@/lib/sections';
+import { sellableStock } from '@/server/cart-pricing';
 import { getProductBySlug } from '@/server/catalog';
 
 export const dynamic = 'force-dynamic';
@@ -31,7 +32,8 @@ export default async function ProductPage({ params }: PageProps) {
   const sectionSlug: SectionSlug = section;
 
   const product = await getProductBySlug(sectionSlug, slug);
-  if (!product || !product.isAvailable) notFound();
+  if (!product || !product.isAvailable || !product.category.isActive) notFound();
+  const available = sellableStock(product);
 
   return (
     <div className="container-page py-10">
@@ -71,8 +73,8 @@ export default async function ProductPage({ params }: PageProps) {
           {product.section === 'SUPERMARKET' && product.sku && (
             <p className="mt-3 text-xs text-muted">SKU {product.sku}</p>
           )}
-          {product.trackInventory && product.stockOnHand > 0 && product.stockOnHand <= 5 && (
-            <Badge tone="warning" className="mt-3">Only {product.stockOnHand} left</Badge>
+          {available != null && available > 0 && available <= 5 && (
+            <Badge tone="warning" className="mt-3">Only {available} left</Badge>
           )}
 
           <hr className="my-6 border-border" />
@@ -85,8 +87,7 @@ export default async function ProductPage({ params }: PageProps) {
               section: sectionSlug,
               priceKobo: product.priceKobo,
               imageUrl: product.imageUrl,
-              trackInventory: product.trackInventory,
-              stockOnHand: product.stockOnHand,
+              available,
               options: product.options.map((o) => ({
                 id: o.id,
                 name: o.name,
@@ -104,11 +105,9 @@ export default async function ProductPage({ params }: PageProps) {
             }}
           />
 
-          <p className="mt-6 text-xs text-muted">
-            Prices are subject to change.
-            {SECTION_META[sectionSlug].label !== 'Supermarket' &&
-              ' A flat packaging fee applies to food orders.'}
-          </p>
+          {isFoodSection(sectionSlug) && (
+            <p className="mt-6 text-xs text-muted">One packaging fee is added to any order with food in it.</p>
+          )}
         </div>
       </div>
     </div>

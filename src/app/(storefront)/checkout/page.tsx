@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckoutFlow } from '@/components/checkout/checkout-flow';
+import { configuredProviders } from '@/server/payments/registry';
 import { getActivePickupLocations, generatePickupSlots, type OpeningHours } from '@/server/pickup';
 import { getSettings } from '@/server/settings';
+import { whatsappAvailable } from '@/server/whatsapp';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Checkout' };
+export const metadata: Metadata = { title: 'Checkout', robots: { index: false } };
 
 export default async function CheckoutPage() {
   const [settings, locations] = await Promise.all([getSettings(), getActivePickupLocations()]);
@@ -19,27 +21,29 @@ export default async function CheckoutPage() {
     slots: generatePickupSlots(loc.openingHours as OpeningHours, {
       leadTimeMinutes: loc.leadTimeMinutes,
       slotIntervalMinutes: loc.slotIntervalMinutes,
-      days: 3,
     }),
   }));
 
   return (
-    <div className="container-page py-10">
+    <div className="container-page py-8 sm:py-10">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl">Checkout</h1>
-        <Link href="/cart" className="text-sm text-accent hover:underline">
+        <h1 className="text-2xl sm:text-3xl">Checkout</h1>
+        <Link href="/cart" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">
           Back to cart
         </Link>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-5 sm:mt-8">
         <CheckoutFlow
           settings={{
             packagingFeeKobo: settings.packagingFeeKobo,
             deliveryFeeFlatKobo: settings.deliveryFeeFlatKobo,
             deliveryEnabled: settings.deliveryEnabled,
             pickupEnabled: settings.pickupEnabled,
+            deliveryEstimate: settings.deliveryEstimateText,
             pricesNote: settings.pricesSubjectToChangeNote,
+            onlineAvailable: configuredProviders().length > 0,
+            whatsappAvailable: whatsappAvailable(settings),
           }}
           pickupLocations={pickupLocations}
         />

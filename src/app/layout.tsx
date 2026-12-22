@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { Cormorant_Garamond, Inter } from 'next/font/google';
 import './globals.css';
 
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
   },
   description:
     'Fadiva brings a supermarket, café and restaurant under one roof. Shop groceries, order fresh café items and full meals for delivery or pickup.',
-  openGraph: { title: 'Fadiva', type: 'website', locale: 'en_NG' },
+  openGraph: { siteName: 'Fadiva', type: 'website', locale: 'en_NG' },
   icons: { icon: '/icon.svg', apple: '/icon.svg' },
 };
 
@@ -36,9 +37,13 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Reading the request makes every page render per request, which the CSP nonce
+  // from middleware.ts needs: a page built ahead of time would have no nonce on
+  // its scripts and the browser would refuse to run them.
+  await headers();
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`}>
+    <html lang="en-NG" className={`${display.variable} ${sans.variable}`}>
       <body className="min-h-dvh bg-surface text-foreground">{children}</body>
     </html>
   );

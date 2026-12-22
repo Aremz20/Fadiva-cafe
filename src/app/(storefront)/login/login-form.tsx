@@ -1,25 +1,15 @@
 'use client';
 
-import { useActionState } from 'react';
-import { useFormStatus } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/primitives';
-import { authenticate, type LoginState } from './actions';
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" className="w-full" disabled={pending}>
-      {pending ? 'Signing in…' : 'Sign in'}
-    </Button>
-  );
-}
+import { useFormAction } from '@/components/ui/use-form-action';
+import { authenticate } from './actions';
 
 export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
-  const [state, formAction] = useActionState<LoginState, FormData>(authenticate, {});
+  const { state, pending, formProps } = useFormAction(authenticate);
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form {...formProps} className="space-y-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl ?? ''} />
       <div>
         <Label htmlFor="email">Email</Label>
@@ -27,10 +17,22 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
       </div>
       <div>
         <Label htmlFor="password">Password</Label>
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
       </div>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
-      <SubmitButton />
+      {state.message && (
+        <p role="alert" className="text-sm text-danger">
+          {state.message}
+        </p>
+      )}
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? 'Signing in…' : 'Sign in'}
+      </Button>
     </form>
   );
 }

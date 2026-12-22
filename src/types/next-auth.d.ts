@@ -7,6 +7,7 @@ declare module 'next-auth' {
   interface User {
     role: Role;
     sectionScopes?: SectionScope[];
+    sessionVersion?: number;
   }
   interface Session {
     user: {
@@ -22,5 +23,6 @@ declare module 'next-auth/jwt' {
     id: string;
     role: Role;
     sectionScopes: SectionScope[];
+    sessionVersion: number;
   }
 }

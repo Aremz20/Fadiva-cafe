@@ -36,9 +36,7 @@ export async function getSectionProducts(slug: SectionSlug, filters: CatalogFilt
     where: {
       section,
       isAvailable: true,
-      category: filters.categorySlug
-        ? { slug: filters.categorySlug, section }
-        : { isActive: true },
+      category: { isActive: true, ...(filters.categorySlug ? { slug: filters.categorySlug } : {}) },
       ...(filters.query
         ? {
             OR: [
@@ -60,6 +58,7 @@ export async function getSectionProducts(slug: SectionSlug, filters: CatalogFilt
       unitType: true,
       trackInventory: true,
       stockOnHand: true,
+      stockReserved: true,
       category: { select: { name: true, slug: true } },
       _count: { select: { options: true } },
     },
@@ -70,7 +69,7 @@ export async function getProductBySlug(slug: SectionSlug, productSlug: string) {
   return prisma.product.findUnique({
     where: { section_slug: { section: sectionEnum(slug), slug: productSlug } },
     include: {
-      category: { select: { name: true, slug: true } },
+      category: { select: { name: true, slug: true, isActive: true } },
       options: {
         orderBy: { sortOrder: 'asc' },
         include: { values: { orderBy: { sortOrder: 'asc' } } },
@@ -81,7 +80,7 @@ export async function getProductBySlug(slug: SectionSlug, productSlug: string) {
 
 export async function getFeaturedProducts(limit = 6) {
   return prisma.product.findMany({
-    where: { isFeatured: true, isAvailable: true },
+    where: { isFeatured: true, isAvailable: true, category: { isActive: true } },
     orderBy: { updatedAt: 'desc' },
     take: limit,
     select: {

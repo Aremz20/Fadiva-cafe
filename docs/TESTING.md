@@ -1,37 +1,33 @@
 # Testing
 
-## Automated tests (Vitest, `npm test`) — 31 tests, all passing at handover
-
-| File | Tests | Covers |
+| Command | What it runs | Needs |
 |---|---|---|
-| `tests/money.test.ts` | 12 | `nairaToKobo` (float artefacts, non-finite), `koboToNaira`, `formatNaira` (symbol/decimals/separators/negatives/zero), `sumKobo`, integer-kobo guards |
-| `tests/order-total.test.ts` | 8 | line/section subtotals; packaging fee once & only with food; delivery fee only for delivery; discount clamp (never negative total); discount-before-fees; invalid qty/non-integer/negative fees rejected |
-| `tests/payments.test.ts` | 11 | `util` (₦↔kobo, `amountMatches` tolerance/null); provider `isConfigured`; **OPay** webhook (valid signature, tampered body, wrong key, status mapping); **Monnify** webhook (valid signature + ₦→kobo, wrong key, tampered amount, status mapping) |
+| `npm run check` | Typecheck, lint, unit and integration tests | Postgres for integration |
+| `npm run test:unit` | 144 tests, no database | – |
+| `npm run test:integration` | 85 tests against real Postgres | `TEST_DATABASE_URL`, name ending in `_test` |
+| `npm run test:e2e` | 21 browser tests, each on a phone and a desktop size | Postgres; `npx playwright install chromium`, or `PW_CHANNEL=chrome` to use your own Chrome |
+| `npm run smoke:payment` | One payment through each provider, plus wrong amounts and repeats | Local database, `PAYMENTS_MOCK=1` |
 
-Config: `vitest.config.ts` (node env, `@` alias, `server-only` aliased to `tests/stubs/empty.ts`, `tests/setup.ts` injects fake env from `tests/helpers/env.ts`). Coverage config exists for `src/lib/**` and `src/server/payments/**` (run `npx vitest run --coverage` — needs `@vitest/coverage-v8`, **not installed**).
+Test databases are **emptied** on every run. The setup refuses a name that does not end in `_test`. CI (`.github/workflows/ci.yml`) runs all of this on every pull request, plus a production build, a check that a build with mock payments fails, and `npm audit`.
 
-## Integration smoke test — `npm run smoke:payment` (`scripts/smoke-payment.ts`)
+Do not run `test:e2e` or a build while `npm run dev` is running: they share `.next`. On a small machine, run one project at a time (`--project=phone`).
 
-Runs against the **real local database** with the mock provider. For **OPAY and MONNIFY** it: creates a pickup order via `createPendingOrder` → `initiatePaymentForOrder` → sends the success webhook twice → re-confirms via the return-page path, then asserts: checkout URL issued · first webhook `paid` · second `deduped` · re-confirm `already_paid` · order `RECEIVED` · `paidAt` set · `paymentMethod` · transaction `PAID` · `amountPaidKobo` = order total · tracked supermarket stock −1 · exactly one `RECEIVED` status event. Then an **underpayment** case (`decision:'underpay'`) must end `amount_mismatch` with the order still `PENDING_PAYMENT`. It deletes its own rows afterwards (it also wipes **all** `PaymentWebhookEvent` and `AuditLog` rows — don't run it against a database you care about).
+## What is covered
 
-Expected final line: `SMOKE PASS`.
+- **Unit:** kobo arithmetic and totals; OPay and Monnify requests, statuses, signatures (including OPay's own published example) and amounts; every unsafe production setting; Lagos dates; phone numbers; the WhatsApp message; CSV; security policy; seed safety.
+- **Integration:** order pricing, options and stock; many buyers after the last unit; expiry; late, duplicate, forged, underpaid and overpaid payments; provider outages; refunds; WhatsApp confirmation; each staff permission; exports; rate limits; photo uploads.
+- **Browser:** the ten-step customer journey and seven-step admin journey from the brief; WhatsApp checkout; tracking and privacy; signed-out access; staff limits; invitations; 31 pages checked for sideways scrolling, console errors and WCAG 2.1 AA.
 
-## Manual testing performed (browser, local)
+## Results, 22 December 2026
 
-Home/section/product pages; add-to-cart; 3-step checkout (delivery and pickup); order creation; payment via mock for both providers; confirmation; `/track`; admin login as ADMIN and as section-scoped STAFF; dashboard, orders + status workflow, catalog edit (price change persisted), options editor, inventory adjustment, bulk prices, payments + CSV export (fetched with session), reports chart, staff invite → `/join` acceptance, customers + notes, settings save, RBAC denials (STAFF → `/admin/catalog/cafe` = 404, `/admin/settings` → redirect). Mobile-width layouts were what was mostly viewed; desktop checked for home/catalog/admin.
+All pass: 144 unit, 85 integration, 42 browser runs, smoke test, typecheck, lint, build.
 
-## Not tested (gaps)
+To check the tests themselves, six protections were removed one at a time. Tests failed every time: overselling (3 failures), underpayment (3), repeated webhook (1), forged webhook (4), staff acting on mixed orders (3), mock payments in production (6).
 
-- **Real OPay/Monnify** requests, signatures and webhooks (the biggest gap).
-- Browser E2E (no Playwright/Cypress), visual regression, cross-browser, real-device mobile.
-- Server actions & Prisma queries in isolation (only via the smoke test and manual use); admin RBAC has no automated test.
-- `createPendingOrder` validation branches (stock, options, slots), `generatePickupSlots`, `nextStatuses`, CSV export, rate limiter, `product-art` keyword matching.
-- Accessibility audit (axe/Lighthouse), performance/Core Web Vitals, load/concurrency (oversell race), timezone behaviour.
-- No CI runs any of the above.
+Checked by hand on a production build: security headers, launch from an empty database, old data after migration, a database outage, and signed-out requests for each admin page.
 
-## Recommended additions (priority)
+## Not covered
 
-1. Unit tests for `createPendingOrder` (DB-backed integration test with a test schema) and `generatePickupSlots` (with fixed `now` and an explicit timezone).
-2. Provider tests using recorded real sandbox fixtures once available.
-3. Playwright happy-path: browse → cart → checkout → mock pay → confirmation → admin sees order.
-4. GitHub Actions: `typecheck`, `test`, `lint`, `build` on every PR (+ a Postgres service container for the smoke test).
+- Real OPay, Monnify, Resend, Termii and R2.
+- Vercel, its scheduler, and the CI workflow itself (it has not run on GitHub yet).
+- Safari, Firefox and physical phones. Screen readers by hand. Load.

@@ -21,17 +21,17 @@ export const SECTION_META: Record<
     label: 'Supermarket',
     tagline: 'Everyday groceries & household',
     description:
-      'Packaged goods, fresh produce and household essentials — sold by unit, pack or weight.',
+      'Packaged goods, fresh produce and household essentials, sold by unit, pack or weight.',
   },
   cafe: {
     label: 'Café',
     tagline: 'Drinks, juice, parfait & bread',
-    description: 'Quick picks — freshly pressed juice, parfait, bread and light snacks.',
+    description: 'Juice, parfait, bread, hot drinks and light snacks.',
   },
   restaurant: {
     label: 'Restaurant',
     tagline: 'Breakfasts, grills & rice dishes',
     description:
-      'Full breakfast menus, grilled and peppered mains, and rice dishes — dine in or take away.',
+      'Full breakfasts, grilled and peppered mains, and rice dishes, for delivery or pickup.',
   },
 };

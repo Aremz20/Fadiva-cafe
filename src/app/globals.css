@@ -34,11 +34,13 @@
   --border: 223 219 211;
   --foreground: 33 31 27;
   --muted: 108 102 92;
-  --accent: 176 127 44;
+  /* The brand gold (#c9973a) is too pale for text on white, so the dashboard uses
+     its darker shade. All of these reach 4.5:1 on white and on their own tints. */
+  --accent: 133 93 28;
   --accent-fg: 255 255 255;
-  --success: 34 128 62;
-  --warning: 172 122 12;
-  --danger: 190 58 44;
+  --success: 24 104 48;
+  --warning: 132 88 0;
+  --danger: 170 44 32;
 
   color-scheme: light;
 }
@@ -57,12 +59,14 @@
   h1, h2 {
     @apply font-display tracking-display uppercase;
     font-weight: 600;
+    font-variant-numeric: lining-nums; /* "FDV-2026", not old-style figures that dip and rise */
   }
 
   /* Card/sub headings stay serif but readable — no caps, tighter tracking. */
   h3, h4 {
     @apply font-display;
     font-weight: 600;
+    font-variant-numeric: lining-nums;
     letter-spacing: 0.01em;
   }
 
@@ -79,6 +83,48 @@
 @layer components {
   .container-page {
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Admin tables turn into stacked cards on phones (see components/admin/ui.tsx). */
+  @media (max-width: 767px) {
+    .admin-table:not(.overflow-x-auto) {
+      @apply border-0 bg-transparent;
+    }
+    .admin-table:not(.overflow-x-auto) table,
+    .admin-table:not(.overflow-x-auto) tbody {
+      @apply block;
+    }
+    .admin-table:not(.overflow-x-auto) thead {
+      @apply sr-only;
+    }
+    .admin-table:not(.overflow-x-auto) tr {
+      @apply mb-3 block rounded-lg border border-border bg-surface py-1.5;
+    }
+    .admin-table:not(.overflow-x-auto) td {
+      @apply flex items-center justify-between gap-4 border-0 px-4 py-1.5 text-right;
+    }
+    .admin-table:not(.overflow-x-auto) td:not([data-label]) {
+      @apply block text-left;
+    }
+    .admin-table:not(.overflow-x-auto) td[data-label]::before {
+      content: attr(data-label);
+      @apply shrink-0 text-left text-muted;
+    }
+  }
+
+  /* Long-form text on the legal and help pages. */
+  .policy {
+    @apply space-y-4 leading-relaxed text-foreground/85;
+  }
+  .policy h2 {
+    @apply pt-4 text-lg text-foreground;
+    letter-spacing: 0.08em;
+  }
+  .policy ul {
+    @apply list-disc space-y-2 pl-5;
+  }
+  .policy a {
+    @apply text-accent underline underline-offset-2 hover:no-underline;
   }
 
   /* Small-caps letterspaced eyebrow, echoing the printed Delight Menu. */

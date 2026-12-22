@@ -1,40 +1,81 @@
 import Link from 'next/link';
-import { PageHeader, StatCard, Table, Td, Th } from '@/components/admin/ui';
+import { PageHeader, Panel, StatCard, Table, Td, Th } from '@/components/admin/ui';
+import { requireStaff } from '@/lib/auth-helpers';
 import { formatNaira } from '@/lib/money';
 import { SECTION_META } from '@/lib/sections';
 import { getDashboardData } from '@/server/admin/dashboard';
 import { sectionSlug } from '@/server/catalog';
+import { maintainInBackground } from '@/server/maintenance';
 
 export const dynamic = 'force-dynamic';
 
-const SECTIONS = ['SUPERMARKET', 'CAFE', 'RESTAURANT'] as const;
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const user = await requireStaff();
+  const { error } = await searchParams;
+  maintainInBackground();
 
-export default async function AdminDashboardPage() {
-  const d = await getDashboardData();
+  if (user.role === 'STAFF' && user.sectionScopes.length === 0) {
+    return (
+      <Panel>
+        <p>You don&apos;t have any sections yet. Ask an administrator to add you to one.</p>
+      </Panel>
+    );
+  }
+
+  const d = await getDashboardData(user);
+  const orders = (n: number) => `${n} paid order${n === 1 ? '' : 's'}`;
+  const isAdmin = user.role === 'ADMIN';
 
   return (
-    <div>
-      <PageHeader title="Dashboard" description="Live view across Supermarket, Café and Restaurant." />
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
+        description={
+          isAdmin
+            ? 'Supermarket, café and restaurant. Times are Lagos time.'
+            : `Your sections: ${user.sectionScopes.map((s) => SECTION_META[sectionSlug(s)].label).join(', ')}`
+        }
+      />
+      {error === 'forbidden' && (
+        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">
+          Only administrators can open that page.
+        </p>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Revenue today"
-          value={formatNaira(d.revenue.today.totalKobo)}
-          sub={`${d.revenue.today.count} paid order${d.revenue.today.count === 1 ? '' : 's'}`}
-        />
-        <StatCard label="Revenue (7 days)" value={formatNaira(d.revenue.week.totalKobo)} sub={`${d.revenue.week.count} orders`} />
-        <StatCard label="Revenue (30 days)" value={formatNaira(d.revenue.month.totalKobo)} sub={`${d.revenue.month.count} orders`} />
-        <StatCard
-          label="Awaiting payment"
-          value={String(d.pendingPayment)}
-          sub="unpaid orders"
-          href="/admin/orders?status=PENDING_PAYMENT"
-        />
+      {(d.attention > 0 || d.failedMessages > 0) && (
+        <div className="space-y-2 rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm">
+          {d.attention > 0 && (
+            <p>
+              <Link href="/admin/orders?attention=1" className="font-medium underline">
+                {d.attention} order{d.attention === 1 ? ' needs' : 's need'} attention
+              </Link>
+              , such as a refund, a wrong payment amount or a stock shortage.
+            </p>
+          )}
+          {d.failedMessages > 0 && (
+            <p>
+              {d.failedMessages} customer message{d.failedMessages === 1 ? '' : 's'} could not be delivered in the last 7
+              days. The order page shows which, and lets you send it again.
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="To confirm" value={String(d.toConfirm)} sub="from WhatsApp" href="/admin/orders?status=PENDING_CONFIRMATION" />
+        <StatCard label="In progress" value={String(d.openOrders)} sub="paid, not finished" href="/admin/orders?open=1" />
+        <StatCard label="Awaiting payment" value={String(d.pendingPayment)} sub="not paid yet" href="/admin/orders?status=PENDING_PAYMENT" />
+        <StatCard label="Completed" value={String(d.completedOrders)} sub={`${d.cancelledOrders} cancelled`} href="/admin/orders?status=COMPLETED" />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-4">
-          <h2 className="text-lg">Revenue by section</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="Sales today" value={formatNaira(d.revenue.today.totalKobo)} sub={orders(d.revenue.today.count)} />
+        <StatCard label="Last 7 days" value={formatNaira(d.revenue.week.totalKobo)} sub={orders(d.revenue.week.count)} />
+        <StatCard label="Last 30 days" value={formatNaira(d.revenue.month.totalKobo)} sub={orders(d.revenue.month.count)} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <Panel title="Sales by section">
           <Table>
             <thead>
               <tr>
@@ -45,63 +86,34 @@ export default async function AdminDashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {SECTIONS.map((s) => (
-                <tr key={s}>
+              {d.sectionRevenue.map((r) => (
+                <tr key={r.section}>
                   <Td>
-                    <Link href={`/admin/orders?section=${s}`} className="hover:text-accent">
-                      {SECTION_META[sectionSlug(s)].label}
+                    <Link href={`/admin/orders?section=${r.section}`} className="font-medium hover:text-accent">
+                      {SECTION_META[sectionSlug(r.section)].label}
                     </Link>
                   </Td>
-                  <Td className="text-right tabular-nums">{formatNaira(d.sectionRevenue.today[s])}</Td>
-                  <Td className="text-right tabular-nums">{formatNaira(d.sectionRevenue.week[s])}</Td>
-                  <Td className="text-right tabular-nums">{formatNaira(d.sectionRevenue.month[s])}</Td>
+                  <Td label="Today" className="text-right tabular-nums">{formatNaira(r.today)}</Td>
+                  <Td label="7 days" className="text-right tabular-nums">{formatNaira(r.week)}</Td>
+                  <Td label="30 days" className="text-right tabular-nums">{formatNaira(r.month)}</Td>
                 </tr>
               ))}
             </tbody>
           </Table>
-          <p className="mt-2 text-xs text-muted">
-            Section figures are item revenue only; packaging &amp; delivery fees are tracked at order level.
-          </p>
-        </div>
+          <p className="mt-2 text-xs text-muted">Items only. Packaging, delivery and refunds are counted in the totals above.</p>
+        </Panel>
 
-        <div className="space-y-6">
-          <div className="rounded-lg border border-border bg-surface p-4">
-            <h2 className="text-lg">Orders</h2>
-            <div className="mt-3 grid grid-cols-3 gap-3 text-center">
-              <div>
-                <div className="text-2xl font-semibold">{d.openOrders}</div>
-                <div className="text-xs text-muted">in progress</div>
-              </div>
-              <div>
-                <div className="text-2xl font-semibold">{d.completedOrders}</div>
-                <div className="text-xs text-muted">completed</div>
-              </div>
-              <div>
-                <div className="text-2xl font-semibold">{d.statusMap.CANCELLED ?? 0}</div>
-                <div className="text-xs text-muted">cancelled</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-border bg-surface p-4">
-            <h2 className="text-lg">Fulfilment split (7 days)</h2>
-            <div className="mt-3 flex gap-4 text-sm">
-              <span>Delivery: <strong>{d.fulfilment.delivery}</strong></span>
-              <span>Pickup: <strong>{d.fulfilment.pickup}</strong></span>
-            </div>
-          </div>
-        </div>
+        <Panel title="Delivery and pickup, last 7 days">
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between"><dt className="text-muted">Delivery</dt><dd className="font-medium">{d.fulfilment.delivery}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">Pickup</dt><dd className="font-medium">{d.fulfilment.pickup}</dd></div>
+          </dl>
+        </Panel>
       </div>
 
-      <div className="mt-6 rounded-lg border border-border bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg">Low-stock alerts</h2>
-          <Link href="/admin/inventory" className="text-sm text-accent hover:underline">
-            Manage inventory
-          </Link>
-        </div>
+      <Panel title="Running low">
         {d.lowStock.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">Everything is above its threshold.</p>
+          <p className="text-sm text-muted">Everything is above its low-stock level.</p>
         ) : (
           <Table>
             <thead>
@@ -109,26 +121,26 @@ export default async function AdminDashboardPage() {
                 <Th>Product</Th>
                 <Th>Section</Th>
                 <Th className="text-right">On hand</Th>
-                <Th className="text-right">Threshold</Th>
+                <Th className="text-right">Low-stock level</Th>
               </tr>
             </thead>
             <tbody>
               {d.lowStock.map((p) => (
                 <tr key={p.id}>
                   <Td>
-                    <Link href={`/admin/catalog/${sectionSlug(p.section)}/${p.slug}`} className="hover:text-accent">
+                    <Link href={`/admin/inventory?q=${encodeURIComponent(p.name)}`} className="font-medium hover:text-accent">
                       {p.name}
                     </Link>
                   </Td>
-                  <Td>{SECTION_META[sectionSlug(p.section)].label}</Td>
-                  <Td className="text-right tabular-nums text-danger">{p.stockOnHand}</Td>
-                  <Td className="text-right tabular-nums">{p.lowStockThreshold}</Td>
+                  <Td label="Section">{SECTION_META[sectionSlug(p.section)].label}</Td>
+                  <Td label="On hand" className="text-right font-medium tabular-nums text-danger">{p.stockOnHand}</Td>
+                  <Td label="Low-stock level" className="text-right tabular-nums">{p.lowStockThreshold}</Td>
                 </tr>
               ))}
             </tbody>
           </Table>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }

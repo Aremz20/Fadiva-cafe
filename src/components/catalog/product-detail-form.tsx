@@ -5,11 +5,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { formatNaira } from '@/lib/money';
-import {
-  makeLineKey,
-  useCart,
-  type CartSelectedOption,
-} from '@/lib/cart-store';
+import { useCart, type CartSelectedOption } from '@/lib/cart-store';
 import type { SectionSlug } from '@/lib/sections';
 import { QuantityStepper } from './quantity-stepper';
 
@@ -35,15 +31,15 @@ export interface DetailProduct {
   section: SectionSlug;
   priceKobo: number;
   imageUrl: string | null;
-  trackInventory: boolean;
-  stockOnHand: number;
+  /** Units left to sell, or null when stock isn't tracked. */
+  available: number | null;
   options: DetailOption[];
 }
 
 export function ProductDetailForm({ product }: { product: DetailProduct }) {
   const addLine = useCart((s) => s.addLine);
-  const soldOut = product.trackInventory && product.stockOnHand <= 0;
-  const maxQty = product.trackInventory ? product.stockOnHand : undefined;
+  const soldOut = product.available === 0;
+  const maxQty = product.available ?? undefined;
 
   // selected[optionId] = Set<valueId>
   const [selected, setSelected] = useState<Record<string, Set<string>>>(() => {
@@ -62,8 +58,10 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
     setSelected((prev) => {
       const current = new Set(prev[opt.id] ?? []);
       if (opt.maxSelect <= 1) {
+        const wasChosen = current.has(valueId);
         current.clear();
-        current.add(valueId);
+        // An optional single choice can be taken back by tapping it again.
+        if (!wasChosen || opt.required) current.add(valueId);
       } else if (current.has(valueId)) {
         current.delete(valueId);
       } else if (current.size < opt.maxSelect) {
@@ -100,7 +98,6 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
 
   function handleAdd() {
     addLine({
-      key: makeLineKey(product.id, selectedOptions),
       productId: product.id,
       slug: product.slug,
       section: product.section,
@@ -133,13 +130,13 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
               return (
                 <label
                   key={v.id}
-                  className={`flex cursor-pointer items-center justify-between rounded-card border px-3 py-2.5 text-sm ${
+                  className={`flex min-h-11 cursor-pointer items-center justify-between rounded-card border px-3 py-2.5 text-sm focus-within:ring-2 focus-within:ring-accent ${
                     checked ? 'border-accent bg-accent/10' : 'border-border hover:border-accent/50'
                   } ${!v.isAvailable ? 'pointer-events-none opacity-40' : ''}`}
                 >
                   <span className="flex items-center gap-2">
                     <input
-                      type={opt.maxSelect <= 1 ? 'radio' : 'checkbox'}
+                      type={opt.maxSelect <= 1 && opt.required ? 'radio' : 'checkbox'}
                       name={opt.id}
                       className="accent-accent"
                       checked={checked}
@@ -147,6 +144,7 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
                       onChange={() => toggle(opt, v.id)}
                     />
                     {v.label}
+                    {!v.isAvailable && <span className="text-xs text-muted">(unavailable)</span>}
                   </span>
                   {v.priceDeltaKobo > 0 && (
                     <span className="text-muted">+{formatNaira(v.priceDeltaKobo, { decimals: false })}</span>
@@ -159,7 +157,7 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
       ))}
 
       <div className="flex flex-wrap items-center gap-4">
-        <QuantityStepper value={quantity} onChange={setQuantity} max={maxQty} />
+        <QuantityStepper value={quantity} onChange={setQuantity} max={maxQty || undefined} label={product.name} />
         <div className="text-lg font-medium">{formatNaira(unitTotal * quantity)}</div>
       </div>
 
@@ -189,7 +187,7 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
         </Button>
       )}
       {missingRequired && (
-        <p className="text-xs text-danger">Please choose the required options.</p>
+        <p className="text-sm text-danger">Choose the options marked * first.</p>
       )}
     </div>
   );

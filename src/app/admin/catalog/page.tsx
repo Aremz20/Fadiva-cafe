@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHeader } from '@/components/admin/ui';
+import { buttonClass } from '@/components/ui/button';
 import { SECTION_META, SECTION_SLUGS } from '@/lib/sections';
 import { requireStaff, manageableSections } from '@/lib/auth-helpers';
 import { sectionProductCounts } from '@/server/admin/catalog';
@@ -16,13 +17,13 @@ export default async function CatalogHome() {
     <div>
       <PageHeader
         title="Catalog"
-        description="Manage products and menu items per section."
+        description="Products and menu items, by section."
         actions={
           <Link
             href="/admin/catalog/bulk-prices"
-            className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-3"
+            className={buttonClass({ variant: 'outline', size: 'sm' })}
           >
-            Bulk price update
+            Change many prices
           </Link>
         }
       />

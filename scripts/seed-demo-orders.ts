@@ -1,58 +1,61 @@
 /**
- * Creates a handful of paid + in-progress demo orders so the admin dashboard
- * and reports have something to show. Safe to re-run (adds more each time).
+ * A few paid and in-progress demo orders, so the dashboard and reports have
+ * something to show. Local database only. Each run adds more.
  *
- * Run: npm run seed:demo-orders
+ * Run: npm run seed:demo-orders   (needs PAYMENTS_MOCK=1)
  */
+import { requireLocalDatabase } from './load-env';
 import { prisma } from '../src/lib/prisma';
 import { createPendingOrder } from '../src/server/orders';
-import { initiatePaymentForOrder, ingestWebhook } from '../src/server/payments/service';
-import { generatePickupSlots } from '../src/server/pickup';
+import { mockWebhook } from '../src/server/payments/mock';
+import { ingestWebhook, initiatePaymentForOrder } from '../src/server/payments/service';
+import { generatePickupSlots, type OpeningHours } from '../src/server/pickup';
 
-async function pickup() {
-  const loc = await prisma.pickupLocation.findFirstOrThrow({ where: { isActive: true } });
-  const slots = generatePickupSlots(loc.openingHours as never, {
-    leadTimeMinutes: loc.leadTimeMinutes,
-    slotIntervalMinutes: loc.slotIntervalMinutes,
-    days: 5,
-  });
-  return { pickupLocationId: loc.id, pickupSlot: slots[0]!.value };
-}
+requireLocalDatabase('The demo order seed');
 
 async function main() {
-  const [juice, jollof, rice, chicken] = await Promise.all([
-    prisma.product.findFirstOrThrow({ where: { slug: 'fresh-orange-juice' } }),
-    prisma.product.findFirstOrThrow({ where: { slug: 'jollof-rice' } }),
-    prisma.product.findFirstOrThrow({ where: { slug: 'long-grain-rice-5kg' } }),
-    prisma.product.findFirstOrThrow({ where: { slug: 'grilled-chicken', section: 'RESTAURANT' }, include: { options: { include: { values: true } } } }),
-  ]);
-  const grilled = chicken.options[0]?.values.find((v) => v.label === 'Grilled');
+  const product = (slug: string) =>
+    prisma.product.findFirstOrThrow({ where: { slug }, include: { options: { include: { values: true } } } });
+  const [juice, jollof, rice, chicken] = await Promise.all(
+    ['fresh-orange-juice', 'jollof-rice', 'long-grain-rice-5kg', 'grilled-chicken'].map(product),
+  );
+  const grilled = chicken!.options[0]?.values.find((v) => v.label === 'Grilled');
+  const loc = await prisma.pickupLocation.findFirstOrThrow({ where: { isActive: true } });
+  const pickup = {
+    pickupLocationId: loc.id,
+    pickupSlot: generatePickupSlots(loc.openingHours as OpeningHours, loc)[0]!.value,
+  };
+  const delivery = { line1: '5 Example Road', city: 'Lagos', line2: '', area: 'Ikoyi', landmark: '' };
+  const line = (p: { id: string }, quantity: number, optionValueIds: string[] = []) => ({ productId: p.id, quantity, optionValueIds });
 
   const carts = [
-    { items: [{ productId: juice.id, quantity: 2, optionValueIds: [] }, { productId: jollof.id, quantity: 1, optionValueIds: [] }], fulfillmentType: 'DELIVERY' as const },
-    { items: [{ productId: rice.id, quantity: 1, optionValueIds: [] }], fulfillmentType: 'PICKUP' as const },
-    { items: [{ productId: chicken.id, quantity: 2, optionValueIds: grilled ? [grilled.id] : [] }, { productId: jollof.id, quantity: 2, optionValueIds: [] }], fulfillmentType: 'PICKUP' as const },
+    { name: 'Ada Obi', items: [line(juice!, 2), line(jollof!, 1)], delivery },
+    { name: 'Bode Alli', items: [line(rice!, 1)], pickup },
+    { name: 'Chidi Nwosu', items: [line(chicken!, 2, grilled ? [grilled.id] : []), line(rice!, 2)], pickup },
   ];
-
   for (const [i, cart] of carts.entries()) {
-    const created = await createPendingOrder({
+    const kind = i % 2 === 0 ? 'OPAY' : 'MONNIFY';
+    const order = await createPendingOrder({
       items: cart.items,
-      customerName: ['Ada Obi', 'Bode Alli', 'Chidi Nwosu'][i]!,
-      email: [`ada${Date.now()}@ex.com`, `bode${Date.now()}@ex.com`, `chidi${Date.now()}@ex.com`][i]!,
+      method: 'ONLINE',
+      customerName: cart.name,
+      email: `${cart.name.split(' ')[0]!.toLowerCase()}@example.com`,
       phone: '+2348030000000',
-      fulfillmentType: cart.fulfillmentType,
-      delivery: cart.fulfillmentType === 'DELIVERY' ? { line1: '5 Awolowo Rd', city: 'Lagos', line2: '', area: 'Ikoyi', landmark: '' } : undefined,
-      pickup: cart.fulfillmentType === 'PICKUP' ? await pickup() : undefined,
+      fulfillmentType: cart.delivery ? 'DELIVERY' : 'PICKUP',
+      delivery: cart.delivery,
+      pickup: cart.pickup,
     });
-    const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: created.orderNumber } });
-    await initiatePaymentForOrder(order.id, i % 2 === 0 ? 'OPAY' : 'MONNIFY');
-    await ingestWebhook(i % 2 === 0 ? 'OPAY' : 'MONNIFY', {
-      rawBody: JSON.stringify({ reference: `FDV-${order.orderNumber}-${i % 2 === 0 ? 'OPAY' : 'MONNIFY'}`, decision: 'success' }),
-      headers: new Headers(),
-    });
-    if (i === 2) await prisma.order.update({ where: { id: order.id }, data: { status: 'PREPARING' } });
+    const started = await initiatePaymentForOrder(order.id, kind);
+    if (started.outcome === 'redirect') {
+      await ingestWebhook(kind, mockWebhook({ reference: started.reference, decision: 'success' }));
+    }
     console.log('created', order.orderNumber);
   }
 }
 
-main().finally(() => prisma.$disconnect());
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

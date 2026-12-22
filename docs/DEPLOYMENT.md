@@ -1,60 +1,111 @@
 # Deployment
 
-**Status: not deployed anywhere.** There is no `vercel.json`, Dockerfile, CI workflow, or IaC. The owner's stated targets: **Vercel** for the app, **Namecheap** for the domain, and a Postgres host still to be chosen (Namecheap has **no managed Postgres**: use a Postgres on a Namecheap VPS, or a managed provider such as Neon — the app only needs a connection string).
+Target: **Vercel** (app), **Prisma Postgres** (database), **Cloudflare R2** (photos), **Resend** (email), **Termii** (text messages, optional), **Sentry** (error reports, optional), **Namecheap** (domain). Nothing has been created yet; each account is the owner's to open.
 
-## Build facts
+Deploy twice: first **staging** with sandbox payments, then **production**. Use a separate database for each.
 
-- `npm run build` = `prisma generate && next build` (lint + typecheck run inside `next build`; errors fail the build).
-- Needs internet at build time (Google Fonts via `next/font`).
-- All DB-backed pages are dynamic; nothing is statically generated except `/cart` and `/_not-found`.
-- Webhook route runs on the **Node** runtime (raw body needed for HMAC). Keep it that way.
-- Run migrations separately: `npm run prisma:deploy` (**not** part of `build`). Use a *direct* (non-pooled) URL for migrations via `DIRECT_DATABASE_URL`, a *pooled* URL for `DATABASE_URL` on serverless.
+## 1. Accounts and settings
 
-## Suggested path: Vercel + Neon (or VPS Postgres)
-
-1. Create the Postgres DB; capture pooled + direct URLs (`?sslmode=require`).
-2. Create the Vercel project from the GitHub repo (Framework: Next.js).
-3. Set environment variables (see [ENVIRONMENT.md](ENVIRONMENT.md)): `NEXT_PUBLIC_APP_URL` (final https domain), `DATABASE_URL`, `DIRECT_DATABASE_URL`, `AUTH_SECRET` (new), `PAYMENT_ENV=sandbox`, `PAYMENTS_MOCK=0`, provider **sandbox** credentials, `SEED_*` passwords. Also confirm whether Auth.js needs `AUTH_URL`/`AUTH_TRUST_HOST` on your host.
-4. Apply schema: `DIRECT_DATABASE_URL=… npm run prisma:deploy`.
-5. Create the first admin **without the well-known default password** — run the seed locally against the prod URL *with `SEED_ADMIN_PASSWORD` set* (it also inserts 23 placeholder products — delete/replace them), or insert an admin user manually (bcrypt cost 12). Then **delete/disable `stock@fadiva.example`** or give it a strong password.
-6. Point the domain (Namecheap DNS) at Vercel per Vercel's instructions; ensure HTTPS.
-7. Register webhook URLs in the provider dashboards (below).
-8. Smoke-test the sandbox payment flow end-to-end on the deployed URL.
-
-### Must fix/decide before this works well on Vercel
-
-| Item | Why |
+| Service | Do this |
 |---|---|
-| **Timezone** | Vercel functions run in UTC. Pickup slots, "Today" labels, order-number date and dashboard "today" use server-local time → off by 1 h vs Lagos (WAT, UTC+1). Needs explicit `Africa/Lagos` handling in code (do not rely on `TZ`). KNOWN_ISSUES P1. |
-| **Rate limiter** | In-memory per instance; each serverless instance has its own counters. Implement the Redis/Upstash store. |
-| **Image uploads** | Filesystem is read-only/ephemeral; implement S3-compatible storage + an upload UI before relying on photos. |
-| **Webhook retry gap & reconciliation** | See KNOWN_ISSUES P1 — fix before taking real money. |
-| **Prisma on serverless** | Use the pooled connection string; consider `connection_limit=1` for Neon pooler. |
-| **Notifications** | Implement Resend/Termii or customers get nothing. |
-| **Mock guard** | Add a hard fail if `PAYMENTS_MOCK=1` and `NODE_ENV=production`. |
+| **Prisma Postgres** | Create a database near your Vercel region. Under Connect, copy the **direct** string (host `db.prisma.io`), then switch on Connection pooling and copy the **pooled** one (host `pooled.db.prisma.io`) |
+| **Vercel** | Pro plan: the free plan is for non-commercial use only. Import the GitHub repo. Framework: Next.js. Build command `npm run build`. Set the function region close to the database |
+| **Cloudflare R2** | Create a bucket. Connect a public subdomain such as `images.<domain>`. Create an API token with read and write on that bucket only |
+| **Resend** | Verify the domain (adds DNS records), then create a sending-only API key |
+| **Termii** | Register the sender ID "Fadiva". Approval can take days, so start early |
+| **Sentry** | Create a Next.js project and copy its DSN |
 
-## Payment webhooks
+Set the variables in Vercel from the table in [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md). The app **refuses to build or start** if something is unsafe, and lists every problem in the log. Give Vercel's Preview environment its own database and sandbox keys, never production's.
 
-| Provider | URL to register | Notes |
+## 2. Database
+
+From your own computer, with the target's connection strings:
+
+```bash
+export DATABASE_URL='<direct string>' DIRECT_DATABASE_URL='<direct string>'
+npm run prisma:deploy
+```
+
+Run this **before** the new version goes live. The migrations only add things, so the old version keeps working while you do it.
+
+**Never run `npm run db:seed` on staging or production.** It refuses any database that is not local. Shops start empty and are filled in from the dashboard.
+
+## 3. First administrator
+
+```bash
+export NEXT_PUBLIC_APP_URL='https://<domain>'
+npm run admin:create -- owner@example.com
+```
+
+It prints a link that works once, for 7 days. The owner opens it and chooses their own password. The same command is the way back in if every administrator is locked out.
+
+## 4. Domain (Namecheap)
+
+Add the domain in Vercel → Settings → Domains, then create the records Vercel shows you under Namecheap → Advanced DNS (usually an A record for `@` and a CNAME for `www`). Add Resend's and Cloudflare's records there too. HTTPS is automatic. Then set `NEXT_PUBLIC_APP_URL` to the final address and redeploy.
+
+## 5. Payment webhooks
+
+| Provider | Address | How |
 |---|---|---|
-| OPay | sent per-transaction as `callbackUrl` = `${NEXT_PUBLIC_APP_URL}/api/payments/opay/webhook` (also check the merchant dashboard for a global callback setting) | verify signature scheme |
-| Monnify | **register manually** in the Monnify dashboard: `https://<domain>/api/payments/monnify/webhook` (`/moniepoint/webhook` is an alias) | not sent per transaction |
+| OPay | `https://<domain>/api/payments/opay/webhook` | Sent with every payment. Also set it in the dashboard if OPay asks |
+| Monnify | `https://<domain>/api/payments/monnify/webhook` | **Register it by hand** in the Monnify dashboard, for sandbox and again for live |
 
-Return URL for both: `https://<domain>/checkout/return?ref=<reference>`.
+## 6. Scheduled checks
 
-## Sandbox → LIVE checklist
+`vercel.json` calls `/api/cron/maintenance` every 15 minutes. It re-checks unfinished payments, releases stock held by unpaid orders and clears old records. Set `CRON_SECRET` or the endpoint stays shut. If a run is missed, ordinary visits trigger the same work.
 
-> **Owner sign-off required. Live OPay and Monnify merchant accounts already exist. Do not set live credentials or `PAYMENT_ENV=live` anywhere (including your local `.env`) until the owner approves.**
+After deploying, open Vercel → Observability → Schedules and check that "maintenance" is listed and its first run succeeded.
 
-1. Obtain sandbox credentials for both providers; set them with `PAYMENTS_MOCK=0`, `PAYMENT_ENV=sandbox`.
-2. Verify against the providers' **current** docs: endpoints, headers, amount units, signature algorithms/serialisation (see [INTEGRATIONS.md](INTEGRATIONS.md) risk lists). Fix `opay.ts`/`monnify.ts` accordingly; add fixture-based tests.
-3. Run real sandbox payments through each provider: success, failure, abandoned, **underpayment/altered amount**, duplicate webhook delivery, webhook arriving before/after the browser return. Confirm `/admin/payments` and the CSV match the provider dashboards to the kobo.
-4. Fix KNOWN_ISSUES P0/P1 payment items; deploy to staging; repeat on staging URL.
-5. Owner signs off sandbox results.
-6. Set live credentials in the host (never in git), `PAYMENT_ENV=live`, `PAYMENTS_MOCK` unset; register **live** webhook URLs; redeploy. `/admin/settings` must show **LIVE**.
-7. Make one small real purchase through each provider; confirm order → `RECEIVED`, ledger row `LIVE`, provider dashboard matches; refund it from the provider dashboard (then flag it in `/admin/orders/<n>`).
-8. Announce launch; watch webhook logs and `/admin/payments` closely for the first days.
+## 7. Smoke checklist
 
-## Operations to set up (nothing exists yet)
+Run it on staging, and again on production after every release.
 
-Backups (Postgres PITR/daily dumps) · error monitoring (e.g. Sentry) · uptime check on `/` and a webhook health endpoint · log drains · CI (typecheck/test/lint/build) · dependency updates + `npm audit` · a documented rollback (Vercel promote previous deployment; migrations are forward-only — write down-migrations by hand if needed).
+- [ ] `https://<domain>/api/health` answers `{"ok":true}`
+- [ ] Admin → Settings → "What's connected" shows no surprises. Online payment says "in test mode" until sign-off
+- [ ] Home, each section, a product, cart and the policy pages open on a phone
+- [ ] Upload a product photo; it appears in the shop
+- [ ] Place a pickup order and a delivery order; pay with each provider
+- [ ] The order says "Order confirmed", appears in Admin → Orders, and the email arrives
+- [ ] The amounts in Admin → Payments match the provider's dashboard to the kobo
+- [ ] Cancel a payment midway; the order still says "Waiting for payment"
+- [ ] Order on WhatsApp; the message opens in the right chat. Confirm it in Admin; the customer can then pay
+- [ ] Move an order through to Completed
+- [ ] `/checkout/mock/opay/anything` gives "Not found"
+
+## 8. Going live with real payments
+
+> **Only after the owner has signed off the sandbox results in writing.**
+
+1. Put the live keys in Vercel's **Production** environment only. Set `PAYMENT_ENV=live`. Remove `PAYMENTS_MOCK`.
+2. Register the live Monnify webhook.
+3. Redeploy. Settings must say "taking real money".
+4. Make one small real payment with each provider. Check the amounts, then refund both from the provider's dashboard and record the refunds on the orders.
+5. Open to customers. Check the red "needs attention" notice on the dashboard several times a day for the first week.
+
+## Rollback
+
+| Problem | Do this |
+|---|---|
+| Bad release | Vercel → Deployments → the last good one → Promote. Takes about a minute. The database needs no change: the older version ignores the added columns |
+| Payments misbehaving | Clear that provider's keys in Vercel and redeploy. Its button disappears; WhatsApp ordering keeps working |
+| WhatsApp misbehaving | Admin → Settings → untick "Let customers order on WhatsApp". Immediate |
+| Bad data | Restore a backup to a **new** database, compare, then repair. Never restore over a live one: orders placed since would be lost |
+
+Do not roll back past the `production_hardening` migration once orders have been taken. The code before it exposed customer orders to the public (see [AUTH_AND_SECURITY.md](AUTH_AND_SECURITY.md)).
+
+## Backups
+
+- Check what automatic backups your Prisma Postgres plan includes, and how far back they go.
+- Take your own weekly copy as well, stored somewhere else and encrypted, since it holds customer details:
+  `pg_dump --format=custom --no-owner "$DIRECT_DATABASE_URL" > fadiva-$(date +%F).dump`
+- Once before launch, and every few months, restore one into an empty database and open the app on it. A backup nobody has restored is a guess.
+
+## Monitoring
+
+| Watch | How |
+|---|---|
+| Is the site up? | An uptime monitor on `/api/health` every few minutes |
+| Errors | Sentry. Customer details are stripped before anything is sent |
+| Payments needing a person | The red "needs attention" notice on the dashboard, which links to the orders |
+| Stuck webhooks | `stuckWebhooks` in the scheduled run's result should be 0 |
+| Emails failing | The "Messages" panel on each order shows every message and its result |

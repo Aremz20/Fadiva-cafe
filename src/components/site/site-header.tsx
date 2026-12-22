@@ -7,11 +7,18 @@ import { MobileNav } from './mobile-nav';
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/90 backdrop-blur">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-card focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg"
+      >
+        Skip to content
+      </a>
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <MobileNav />
-          <Link href="/" aria-label="Fadiva home">
+          <Link href="/" className="flex min-h-11 items-center">
             <Logo />
+            <span className="sr-only">, home page</span>
           </Link>
         </div>
 
