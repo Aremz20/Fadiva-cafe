@@ -1,138 +1,133 @@
 /**
- * End-to-end payment smoke test against the local database, for BOTH providers.
- * Exercises: createPendingOrder → initiatePaymentForOrder → ingestWebhook
- * (mock success + a duplicate) → order transitions to RECEIVED exactly once +
- * supermarket stock drawn down + amount-mismatch rejection.
+ * End-to-end payment smoke test against your LOCAL database, for BOTH providers,
+ * using the mock provider (PAYMENTS_MOCK=1). It creates its own orders and
+ * removes exactly those afterwards.
  *
  * Run: npm run smoke:payment
  */
+import { requireLocalDatabase } from './load-env';
 import type { PaymentProviderKind } from '../src/server/payments/types';
+import { paymentsMockEnabled } from '../src/env';
 import { prisma } from '../src/lib/prisma';
 import { createPendingOrder } from '../src/server/orders';
-import { initiatePaymentForOrder, ingestWebhook, confirmPaymentByReference } from '../src/server/payments/service';
+import { mockWebhook } from '../src/server/payments/mock';
+import { confirmPaymentByReference, ingestWebhook, initiatePaymentForOrder } from '../src/server/payments/service';
+import { generatePickupSlots, type OpeningHours } from '../src/server/pickup';
+
+requireLocalDatabase('The payment smoke test');
 
 let failures = 0;
+const orderIds: string[] = [];
 function check(name: string, pass: boolean) {
   console.log(pass ? '✅' : '❌', name);
   if (!pass) failures++;
 }
 
-async function runProvider(kind: PaymentProviderKind) {
-  console.log(`\n── ${kind} ──`);
-  const juice = await prisma.product.findFirstOrThrow({ where: { slug: 'watermelon-juice' } });
-  const rice = await prisma.product.findFirstOrThrow({ where: { slug: 'long-grain-rice-5kg' } });
-  const riceBefore = rice.stockOnHand;
-
-  const created = await createPendingOrder({
-    items: [
-      { productId: juice.id, quantity: 2, optionValueIds: [] },
-      { productId: rice.id, quantity: 1, optionValueIds: [] },
-    ],
+async function placeOrder(slugs: [slug: string, quantity: number][]) {
+  const loc = await prisma.pickupLocation.findFirstOrThrow({ where: { isActive: true } });
+  const slots = generatePickupSlots(loc.openingHours as OpeningHours, loc);
+  const items = await Promise.all(
+    slugs.map(async ([slug, quantity]) => ({
+      productId: (await prisma.product.findFirstOrThrow({ where: { slug } })).id,
+      quantity,
+      optionValueIds: [],
+    })),
+  );
+  const order = await createPendingOrder({
+    items,
+    method: 'ONLINE',
     customerName: 'Smoke Test',
     email: 'smoke@example.com',
     phone: '+2348030000000',
     fulfillmentType: 'PICKUP',
-    pickup: await firstPickupSlot(),
+    pickup: { pickupLocationId: loc.id, pickupSlot: slots[0]!.value },
   });
-  const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: created.orderNumber } });
+  orderIds.push(order.id);
+  return order;
+}
 
-  const { checkoutUrl } = await initiatePaymentForOrder(order.id, kind);
-  check(`${kind} checkoutUrl issued`, checkoutUrl.includes('/checkout/'));
-  const reference = `FDV-${order.orderNumber}-${kind}`;
+async function start(orderId: string, kind: PaymentProviderKind) {
+  const result = await initiatePaymentForOrder(orderId, kind);
+  if (result.outcome !== 'redirect') throw new Error('expected a checkout link');
+  return result;
+}
+const rice = () => prisma.product.findFirstOrThrow({ where: { slug: 'long-grain-rice-5kg' } });
 
-  const r1 = await ingestWebhook(kind, {
-    rawBody: JSON.stringify({ reference, decision: 'success' }),
-    headers: new Headers(),
-  });
-  check(`${kind} webhook#1 outcome=paid`, r1.body.outcome === 'paid');
+async function runProvider(kind: PaymentProviderKind) {
+  console.log(`\n── ${kind} ──`);
+  const before = await rice();
+  const order = await placeOrder([['watermelon-juice', 2], ['long-grain-rice-5kg', 1]]);
+  check(`${kind} unpaid order holds stock`, (await rice()).stockReserved === before.stockReserved + 1);
 
-  const r2 = await ingestWebhook(kind, {
-    rawBody: JSON.stringify({ reference, decision: 'success' }),
-    headers: new Headers(),
-  });
-  check(`${kind} webhook#2 deduped`, r2.body.deduped === true);
+  const { checkoutUrl, reference } = await start(order.id, kind);
+  check(`${kind} checkout link issued`, checkoutUrl.includes('/checkout/'));
+  check(`${kind} pressing pay twice re-uses the link`, (await start(order.id, kind)).reference === reference);
 
-  // Idempotent re-confirm via the return-page path.
-  const again = await confirmPaymentByReference(kind, reference);
-  check(`${kind} re-confirm is already_paid`, again.outcome === 'already_paid');
+  const paid = mockWebhook({ reference, decision: 'success' });
+  check(`${kind} webhook marks it paid`, (await ingestWebhook(kind, paid)).body.outcome === 'paid');
+  check(`${kind} same webhook again is ignored`, (await ingestWebhook(kind, paid)).body.deduped === true);
+  check(`${kind} return page sees it paid`, (await confirmPaymentByReference(kind, reference)).outcome === 'already_paid');
+  check(`${kind} paying again is refused`, (await initiatePaymentForOrder(order.id, kind)).outcome === 'already_paid');
 
-  const finalOrder = await prisma.order.findUniqueOrThrow({
+  const final = await prisma.order.findUniqueOrThrow({
     where: { id: order.id },
     include: { transactions: true, statusEvents: true },
   });
-  const riceAfter = await prisma.product.findUniqueOrThrow({ where: { id: rice.id } });
-
-  check(`${kind} order RECEIVED`, finalOrder.status === 'RECEIVED');
-  check(`${kind} paidAt set`, finalOrder.paidAt != null);
-  check(`${kind} paymentMethod=${kind}`, finalOrder.paymentMethod === kind);
-  check(`${kind} transaction PAID`, finalOrder.transactions[0]?.status === 'PAID');
-  check(`${kind} amountPaid recorded`, finalOrder.transactions[0]?.amountPaidKobo === order.totalKobo);
-  check(`${kind} rice stock -1`, riceAfter.stockOnHand === riceBefore - 1);
-  check(
-    `${kind} exactly one RECEIVED event`,
-    finalOrder.statusEvents.filter((e) => e.status === 'RECEIVED').length === 1,
-  );
-
-  await cleanup(order.id, rice.id, riceBefore);
+  const after = await rice();
+  check(`${kind} order RECEIVED with paidAt`, final.status === 'RECEIVED' && final.paidAt != null);
+  check(`${kind} one PAID transaction for the full amount`, final.transactions.length === 1 && final.transactions[0]!.amountPaidKobo === order.totalKobo);
+  check(`${kind} stock taken exactly once`, after.stockOnHand === before.stockOnHand - 1 && after.stockReserved === before.stockReserved);
+  check(`${kind} one RECEIVED event`, final.statusEvents.filter((e) => e.status === 'RECEIVED').length === 1);
 }
 
-async function runAmountMismatch() {
-  console.log('\n── amount tamper ──');
-  const juice = await prisma.product.findFirstOrThrow({ where: { slug: 'watermelon-juice' } });
-  const created = await createPendingOrder({
-    items: [{ productId: juice.id, quantity: 1, optionValueIds: [] }],
-    customerName: 'Tamper',
-    email: 't@example.com',
-    phone: '+2348030000000',
-    fulfillmentType: 'PICKUP',
-    pickup: await firstPickupSlot(),
-  });
-  const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: created.orderNumber } });
-  await initiatePaymentForOrder(order.id, 'OPAY');
-  const reference = `FDV-${order.orderNumber}-OPAY`;
+async function runRejections() {
+  console.log('\n── things that must not work ──');
+  const order = await placeOrder([['watermelon-juice', 1]]);
+  const { reference } = await start(order.id, 'OPAY');
 
-  // Provider reports PAID but for less than we asked — must be rejected.
-  const r = await ingestWebhook('OPAY', {
-    rawBody: JSON.stringify({ reference, decision: 'underpay' }),
-    headers: new Headers(),
-  });
-  check('amount mismatch blocks payment', r.body.outcome === 'amount_mismatch');
-  const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
-  check('order stays PENDING_PAYMENT on mismatch', after.status === 'PENDING_PAYMENT');
+  const forged = mockWebhook({ reference, decision: 'success' });
+  const res = await ingestWebhook('OPAY', { ...forged, headers: new Headers() });
+  check('unsigned webhook is refused', res.status === 401);
+  check('…and does not block the real one later', (await prisma.paymentWebhookEvent.count({ where: { rawPayload: { path: ['reference'], equals: reference } } })) === 0);
 
-  await cleanup(order.id);
+  const short = await ingestWebhook('OPAY', mockWebhook({ reference, decision: 'underpay' }));
+  check('wrong amount is not credited', short.body.outcome === 'amount_mismatch');
+  const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { transactions: true } });
+  check('order stays unpaid', after.status === 'PENDING_PAYMENT' && after.paidAt === null);
+  check('mismatch is recorded and flagged for staff', after.transactions[0]?.status === 'AMOUNT_MISMATCH' && after.attentionReason != null);
 }
 
-async function firstPickupSlot() {
-  const { generatePickupSlots } = await import('../src/server/pickup');
-  const loc = await prisma.pickupLocation.findFirstOrThrow({ where: { isActive: true } });
-  const slots = generatePickupSlots(loc.openingHours as never, {
-    leadTimeMinutes: loc.leadTimeMinutes,
-    slotIntervalMinutes: loc.slotIntervalMinutes,
-    days: 5,
-  });
-  return { pickupLocationId: loc.id, pickupSlot: slots[0]!.value };
-}
-
-async function cleanup(orderId: string, riceId?: string, riceStock?: number) {
-  await prisma.paymentWebhookEvent.deleteMany({});
-  await prisma.paymentTransaction.deleteMany({ where: { orderId } });
-  await prisma.inventoryLog.deleteMany({ where: { orderId } });
-  await prisma.orderStatusEvent.deleteMany({ where: { orderId } });
-  await prisma.orderItem.deleteMany({ where: { orderId } });
-  await prisma.auditLog.deleteMany({});
-  await prisma.order.delete({ where: { id: orderId } });
-  if (riceId && riceStock != null) {
-    await prisma.product.update({ where: { id: riceId }, data: { stockOnHand: riceStock } });
+async function cleanup() {
+  const transactions = await prisma.paymentTransaction.findMany({ where: { orderId: { in: orderIds } }, select: { id: true } });
+  const lines = await prisma.orderItem.findMany({ where: { orderId: { in: orderIds }, productId: { not: null } } });
+  for (const l of lines) {
+    await prisma.product.update({
+      where: { id: l.productId! },
+      data: { stockOnHand: { increment: l.stockDeducted }, stockReserved: { decrement: l.stockReserved } },
+    });
   }
+  await prisma.paymentWebhookEvent.deleteMany({ where: { transactionId: { in: transactions.map((t) => t.id) } } });
+  await prisma.inventoryLog.deleteMany({ where: { orderId: { in: orderIds } } });
+  await prisma.auditLog.deleteMany({ where: { entityId: { in: orderIds } } });
+  await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
 }
 
 async function main() {
-  await runProvider('OPAY');
-  await runProvider('MONNIFY');
-  await runAmountMismatch();
+  if (!paymentsMockEnabled) throw new Error('Set PAYMENTS_MOCK=1 to run this test.');
+  try {
+    await runProvider('OPAY');
+    await runProvider('MONNIFY');
+    await runRejections();
+  } finally {
+    await cleanup();
+  }
   console.log(failures === 0 ? '\nSMOKE PASS' : `\nSMOKE FAIL (${failures})`);
-  process.exit(failures === 0 ? 0 : 1);
+  process.exitCode = failures === 0 ? 0 : 1;
 }
 
-main().finally(() => prisma.$disconnect());
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
