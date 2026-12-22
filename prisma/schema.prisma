@@ -44,7 +44,15 @@ enum FulfillmentType {
   PICKUP
 }
 
+/// Where the order was placed. WHATSAPP orders wait for an attendant to confirm
+/// stock and the final amount before they can be paid.
+enum OrderChannel {
+  ONLINE
+  WHATSAPP
+}
+
 enum OrderStatus {
+  PENDING_CONFIRMATION
   PENDING_PAYMENT
   RECEIVED
   PREPARING
@@ -53,11 +61,14 @@ enum OrderStatus {
   READY_FOR_PICKUP
   COMPLETED
   CANCELLED
+  EXPIRED
 }
 
 enum PaymentProviderKind {
   OPAY
   MONNIFY
+  /// Bank transfer checked by an administrator (WhatsApp orders only, off by default).
+  MANUAL
 }
 
 enum PaymentEnv {
@@ -69,11 +80,19 @@ enum PaymentStatus {
   INITIATED
   PENDING
   PAID
+  /// Money arrived but not the amount we asked for. Needs a person.
+  AMOUNT_MISMATCH
   FAILED
   ABANDONED
   REFUND_REQUESTED
   REFUNDED
   VOIDED
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+  SKIPPED
 }
 
 enum InventoryReason {
@@ -97,11 +116,14 @@ model User {
   image         String?
   passwordHash  String? // null for OAuth-only accounts
 
-  role Role @default(CUSTOMER)
+  role          Role      @default(CUSTOMER)
   // For STAFF: which sections they may manage. Empty = none. ADMIN ignores this.
   sectionScopes Section[] @default([])
 
-  phone String?
+  /// Bumped on password change / access change to sign out every existing session.
+  sessionVersion Int @default(0)
+
+  phone      String?
   // Free-text admin notes about this customer.
   adminNotes String?
 
@@ -109,10 +131,10 @@ model User {
   sessions      Session[]
   orders        Order[]
   addresses     Address[]
-  inventoryLogs InventoryLog[] @relation("InventoryActor")
+  inventoryLogs InventoryLog[]     @relation("InventoryActor")
   statusEvents  OrderStatusEvent[] @relation("StatusActor")
-  auditLogs     AuditLog[]     @relation("AuditActor")
-  invitesSent   StaffInvite[]  @relation("InviteAuthor")
+  auditLogs     AuditLog[]         @relation("AuditActor")
+  invitesSent   StaffInvite[]      @relation("InviteAuthor")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -156,16 +178,17 @@ model VerificationToken {
 }
 
 model StaffInvite {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   email         String
-  role          Role     @default(STAFF)
+  role          Role      @default(STAFF)
   sectionScopes Section[] @default([])
-  token         String   @unique
+  /// SHA-256 of the invite token. The raw token only ever exists in the link.
+  token         String    @unique
   invitedById   String?
-  invitedBy     User?    @relation("InviteAuthor", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedBy     User?     @relation("InviteAuthor", fields: [invitedById], references: [id], onDelete: SetNull)
   acceptedAt    DateTime?
   expiresAt     DateTime
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   @@index([email])
 }
@@ -176,14 +199,14 @@ model StaffInvite {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Category {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   section     Section
   name        String
   slug        String
   description String?
   imageUrl    String?
-  sortOrder   Int      @default(0)
-  isActive    Boolean  @default(true)
+  sortOrder   Int     @default(0)
+  isActive    Boolean @default(true)
 
   products Product[]
 
@@ -195,28 +218,31 @@ model Category {
 }
 
 model Product {
-  id          String   @id @default(cuid())
-  section     Section
-  categoryId  String
-  category    Category @relation(fields: [categoryId], references: [id])
+  id         String   @id @default(cuid())
+  section    Section
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
 
   name        String
   slug        String
   description String?
   imageUrl    String?
   priceKobo   Int
-  isAvailable Boolean  @default(true)
-  isFeatured  Boolean  @default(false)
-  sortOrder   Int      @default(0)
+  isAvailable Boolean @default(true)
+  isFeatured  Boolean @default(false)
+  sortOrder   Int     @default(0)
 
   // ---- Supermarket-specific ----
-  sku               String?  @unique
+  sku               String?   @unique
   barcode           String?
   unitType          UnitType?
   packSize          String? // e.g. "500g", "12 x 33cl"
-  trackInventory    Boolean  @default(false)
-  stockOnHand       Int      @default(0)
-  lowStockThreshold Int      @default(0)
+  trackInventory    Boolean   @default(false)
+  stockOnHand       Int       @default(0)
+  /// Units held by unpaid orders. Sellable stock = stockOnHand - stockReserved.
+  /// CHECK constraints keep both columns >= 0 (see the hardening migration).
+  stockReserved     Int       @default(0)
+  lowStockThreshold Int       @default(0)
 
   options       ProductOption[]
   orderItems    OrderItem[]
@@ -249,11 +275,11 @@ model ProductOptionValue {
   optionId String
   option   ProductOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
 
-  label         String
+  label          String
   priceDeltaKobo Int     @default(0)
-  isDefault     Boolean  @default(false)
-  isAvailable   Boolean  @default(true)
-  sortOrder     Int      @default(0)
+  isDefault      Boolean @default(false)
+  isAvailable    Boolean @default(true)
+  sortOrder      Int     @default(0)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -261,13 +287,16 @@ model ProductOptionValue {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Order {
-  id          String  @id @default(cuid())
-  orderNumber String  @unique // e.g. FDV-20260830-0007
+  id          String       @id @default(cuid())
+  orderNumber String       @unique // e.g. FDV-20260830-K7M3Q
+  /// Unguessable capability for the guest order page (/order/<token>).
+  accessToken String       @unique
+  channel     OrderChannel @default(ONLINE)
 
-  userId     String?
-  user       User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
-  guestEmail String?
-  guestPhone String?
+  userId       String?
+  user         User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestEmail   String?
+  guestPhone   String?
   customerName String
 
   fulfillmentType FulfillmentType
@@ -290,9 +319,9 @@ model Order {
 
   // Money (all kobo) — see src/lib/order-total.ts
   subtotalKobo     Int
-  packagingFeeKobo Int @default(0)
-  deliveryFeeKobo  Int @default(0)
-  discountKobo     Int @default(0)
+  packagingFeeKobo Int     @default(0)
+  deliveryFeeKobo  Int     @default(0)
+  discountKobo     Int     @default(0)
   totalKobo        Int
   containsFood     Boolean @default(false)
   // { "SUPERMARKET": 120000, "CAFE": 0, "RESTAURANT": 550000 } — for reporting
@@ -300,12 +329,19 @@ model Order {
 
   customerNote String?
 
-  paymentMethod PaymentProviderKind?
-  paidAt        DateTime?
+  paymentMethod   PaymentProviderKind?
+  paidAt          DateTime?
+  /// Unpaid orders past this moment are expired and their stock released.
+  expiresAt       DateTime?
+  /// WhatsApp orders: when an attendant confirmed stock and the final amount.
+  confirmedAt     DateTime?
+  /// Set when a person must act (duplicate payment, refund due, stock shortfall…).
+  attentionReason String?
 
-  items        OrderItem[]
-  transactions PaymentTransaction[]
-  statusEvents OrderStatusEvent[]
+  notifications NotificationLog[]
+  items         OrderItem[]
+  transactions  PaymentTransaction[]
+  statusEvents  OrderStatusEvent[]
   inventoryLogs InventoryLog[]
 
   placedAt  DateTime @default(now())
@@ -317,38 +353,45 @@ model Order {
   @@index([paymentMethod])
   @@index([placedAt])
   @@index([userId])
+  @@index([status, expiresAt])
+  @@index([guestEmail])
 }
 
 model OrderItem {
-  id      String  @id @default(cuid())
+  id      String @id @default(cuid())
   orderId String
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   productId String?
   product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
   section   Section
 
-  nameSnapshot   String
-  unitPriceKobo  Int
-  quantity       Int
-  optionsTotalKobo Int  @default(0) // per unit
-  lineTotalKobo  Int
-  // [{ optionName, valueLabel, priceDeltaKobo }]
-  selectedOptions Json @default("[]")
+  nameSnapshot     String
+  unitPriceKobo    Int
+  quantity         Int
+  optionsTotalKobo Int    @default(0) // per unit
+  lineTotalKobo    Int
+  // [{ optionId, optionName, valueId, valueLabel, priceDeltaKobo }]
+  selectedOptions  Json   @default("[]")
+
+  /// Units of this line currently held in Product.stockReserved.
+  stockReserved Int @default(0)
+  /// Units of this line already taken out of Product.stockOnHand.
+  stockDeducted Int @default(0)
 
   @@index([orderId])
   @@index([productId])
 }
 
 model OrderStatusEvent {
-  id      String      @id @default(cuid())
-  orderId String
-  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  status  OrderStatus
-  note    String?
-  actorId String?
-  actor   User?       @relation("StatusActor", fields: [actorId], references: [id], onDelete: SetNull)
-  createdAt DateTime  @default(now())
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  actorId   String?
+  actor     User?       @relation("StatusActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime    @default(now())
 
   @@index([orderId])
 }
@@ -365,10 +408,10 @@ model PaymentTransaction {
 
   provider    PaymentProviderKind
   environment PaymentEnv
-  status      PaymentStatus @default(INITIATED)
+  status      PaymentStatus       @default(INITIATED)
 
-  // Our reference, sent to the provider (unique per provider).
-  providerReference   String
+  // Our reference, sent to the provider (unique per provider and per attempt).
+  providerReference     String
   // The provider's own transaction id, learned from init/verify/webhook.
   providerTransactionId String?
 
@@ -380,6 +423,16 @@ model PaymentTransaction {
 
   rawInitiateResponse Json?
   rawVerifyResponse   Json?
+
+  verifiedAt         DateTime?
+  /// Set on the one payment that actually paid for the order (not on duplicates).
+  creditedAt         DateTime?
+  refundedAmountKobo Int?
+  refundReference    String?
+  refundedAt         DateTime?
+  /// Admin who recorded a MANUAL payment or completed a refund.
+  recordedById       String?
+  note               String?
 
   events PaymentWebhookEvent[]
 
@@ -393,7 +446,7 @@ model PaymentTransaction {
 }
 
 model PaymentWebhookEvent {
-  id       String @id @default(cuid())
+  id       String              @id @default(cuid())
   provider PaymentProviderKind
   // Provider event id, or a stable hash of the payload when none is supplied.
   eventId  String
@@ -403,7 +456,10 @@ model PaymentWebhookEvent {
 
   payloadHash    String
   signatureValid Boolean
+  /// Null until fully processed. Only a processed event counts as a duplicate.
   processedAt    DateTime?
+  attempts       Int       @default(0)
+  lastError      String?
   receivedAt     DateTime  @default(now())
   rawPayload     Json
 
@@ -416,18 +472,18 @@ model PaymentWebhookEvent {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model InventoryLog {
-  id        String          @id @default(cuid())
-  productId String
-  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
-  change    Int // signed delta
-  reason    InventoryReason
+  id             String          @id @default(cuid())
+  productId      String
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  change         Int // signed delta
+  reason         InventoryReason
   resultingStock Int
-  note      String?
-  actorId   String?
-  actor     User?           @relation("InventoryActor", fields: [actorId], references: [id], onDelete: SetNull)
-  orderId   String?
-  order     Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  createdAt DateTime        @default(now())
+  note           String?
+  actorId        String?
+  actor          User?           @relation("InventoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+  orderId        String?
+  order          Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
 
   @@index([productId, createdAt])
 }
@@ -437,27 +493,27 @@ model InventoryLog {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model DeliveryZone {
-  id                 String  @id @default(cuid())
-  name               String
-  feeKobo            Int
+  id                  String  @id @default(cuid())
+  name                String
+  feeKobo             Int
   estimatedMinutesMin Int?
   estimatedMinutesMax Int?
-  isActive           Boolean @default(true)
-  sortOrder          Int     @default(0)
+  isActive            Boolean @default(true)
+  sortOrder           Int     @default(0)
 }
 
 model PickupLocation {
-  id        String  @id @default(cuid())
-  name      String
-  line1     String
-  line2     String?
-  city      String
-  phone     String?
+  id                  String  @id @default(cuid())
+  name                String
+  line1               String
+  line2               String?
+  city                String
+  phone               String?
   // { "mon": { "open": "08:00", "close": "20:00" }, ... , "sun": null }
-  openingHours Json
-  slotIntervalMinutes Int @default(30)
-  leadTimeMinutes     Int @default(45)
-  isActive  Boolean @default(true)
+  openingHours        Json
+  slotIntervalMinutes Int     @default(30)
+  leadTimeMinutes     Int     @default(45)
+  isActive            Boolean @default(true)
 
   orders Order[]
 }
@@ -497,18 +553,29 @@ model Settings {
   supportPhone String @default("")
   addressText  String @default("")
 
-  packagingFeeKobo    Int @default(20000) // ₦200
-  deliveryFeeFlatKobo Int @default(150000) // ₦1,500
+  packagingFeeKobo    Int     @default(20000) // ₦200
+  deliveryFeeFlatKobo Int     @default(150000) // ₦1,500
   deliveryEnabled     Boolean @default(true)
   pickupEnabled       Boolean @default(true)
 
   serviceChargePercent Decimal @default(0) @db.Decimal(5, 2)
   taxPercent           Decimal @default(0) @db.Decimal(5, 2)
 
+  deliveryEstimateText    String  @default("Typically 45–90 minutes after payment is confirmed, during opening hours.")
+  openingHoursText        String  @default("")
+  /// Registered business name + RC number for the legal pages (owner supplies).
+  legalName               String  @default("")
+  /// Comma-separated addresses that get an email for each new or paid order.
+  orderAlertEmails        String  @default("")
+  /// Lets an admin pause WhatsApp checkout. The number itself is WHATSAPP_ORDER_NUMBER.
+  whatsappCheckoutEnabled Boolean @default(true)
+  /// Lets admins record a checked bank transfer on WhatsApp orders. Owner opt-in.
+  manualPaymentsEnabled   Boolean @default(false)
+
   pricesSubjectToChangeNote String @default("Prices are subject to change. A flat packaging fee applies to food orders.")
 
   // Display mirror only — the effective switch is the PAYMENT_ENV env var.
-  paymentEnvDisplay      PaymentEnv @default(SANDBOX)
+  paymentEnvDisplay      PaymentEnv            @default(SANDBOX)
   activePaymentProviders PaymentProviderKind[] @default([OPAY, MONNIFY])
 
   updatedAt DateTime @updatedAt
@@ -525,15 +592,41 @@ model CustomerNote {
 }
 
 model AuditLog {
-  id       String   @id @default(cuid())
-  actorId  String?
-  actor    User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
-  action   String // "order.status_changed", "product.price_updated", ...
-  entity   String
-  entityId String?
-  meta     Json?
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action    String // "order.status_changed", "product.price_updated", ...
+  entity    String
+  entityId  String?
+  meta      Json?
   createdAt DateTime @default(now())
 
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+/// Every email/SMS attempt, so a failed delivery is visible instead of lost.
+model NotificationLog {
+  id        String             @id @default(cuid())
+  channel   String // "email" | "sms"
+  kind      String // "order.confirmed", "staff.invite", ...
+  recipient String
+  status    NotificationStatus
+  error     String?
+  orderId   String?
+  order     Order?             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt DateTime           @default(now())
+
+  @@index([orderId])
+  @@index([status, createdAt])
+}
+
+/// Shared fixed-window counters. Lives in Postgres so limits hold across
+/// serverless instances. Keys are HMACs, never raw IPs or emails.
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }
