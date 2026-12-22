@@ -86,6 +86,9 @@ FROM "Order" o
 WHERE o."id" = t."orderId" AND o."paidAt" IS NOT NULL
   AND t."status" IN ('PAID', 'REFUND_REQUESTED', 'REFUNDED', 'VOIDED');
 
+-- Invite links are now stored as SHA-256 hashes. Links already sent keep working.
+UPDATE "StaffInvite" SET "token" = encode(sha256(convert_to("token", 'UTF8')), 'hex');
+
 -- The old code could push stock below zero. Record the correction, then clamp.
 INSERT INTO "InventoryLog" ("id", "productId", "change", "reason", "resultingStock", "note")
 SELECT 'mig_' || replace(gen_random_uuid()::text, '-', ''), "id", -"stockOnHand", 'RECOUNT', 0,
