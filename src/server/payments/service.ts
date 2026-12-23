@@ -67,8 +67,18 @@ export async function initiatePaymentForOrder(orderId: string, kind: PaymentProv
   });
   for (const attempt of earlier) {
     try {
-      const { outcome } = await confirmPaymentByReference(attempt.provider as PaymentProviderKind, attempt.providerReference);
+      const { outcome, checkoutSpent } = await confirmPaymentByReference(
+        attempt.provider as PaymentProviderKind,
+        attempt.providerReference,
+      );
       if (outcome === 'paid' || outcome === 'already_paid') return { outcome: 'already_paid' };
+      if (outcome === 'pending' && checkoutSpent) {
+        // Reconciliation still watches abandoned attempts for a day, in case that card was charged after all.
+        await prisma.paymentTransaction.updateMany({
+          where: { provider: attempt.provider, providerReference: attempt.providerReference, status: { in: OPEN } },
+          data: { status: 'ABANDONED', note: 'A card was tried and not accepted' },
+        });
+      }
     } catch (err) {
       // Not knowing is not a reason to block the customer; reconciliation retries.
       console.error('[payments] could not check earlier attempt', attempt.providerReference, errorText(err));
@@ -177,6 +187,7 @@ export interface ConfirmResult {
   outcome: 'paid' | 'already_paid' | 'pending' | 'failed' | 'amount_mismatch' | 'refund_due' | 'reversed' | 'not_found';
   orderNumber?: string;
   accessToken?: string;
+  checkoutSpent?: boolean;
 }
 
 /**
@@ -205,7 +216,7 @@ export async function confirmPaymentByReference(kind: PaymentProviderKind, refer
   const outcome = await applyVerification(transaction, verification);
 
   if (outcome === 'paid') await notifyOrderPaid(transaction.orderId);
-  return { outcome, ...ids };
+  return { outcome, checkoutSpent: verification.checkoutSpent, ...ids };
 }
 
 async function applyVerification(
@@ -312,6 +323,20 @@ async function recordProviderReversal(kind: PaymentProviderKind, reference: stri
   return 'reversed';
 }
 
+/** The customer has not got their money back, whatever our records say. */
+async function flagFailedRefund(kind: PaymentProviderKind, reference: string): Promise<ConfirmResult['outcome']> {
+  const transaction = await prisma.paymentTransaction.findUnique({
+    where: { provider_providerReference: { provider: kind, providerReference: reference } },
+    select: { orderId: true, environment: true },
+  });
+  if (!transaction || transaction.environment !== PAYMENT_ENV) return 'not_found';
+  await prisma.$transaction(async (tx) => {
+    await lockOrder(tx, transaction.orderId);
+    await flagAttention(tx, transaction.orderId, `${kind} could not complete a refund. Check it in their dashboard and send it again.`);
+  });
+  return 'refund_due';
+}
+
 /**
  * Ingest a raw webhook: check the signature, record the event, act on it.
  *
@@ -348,7 +373,18 @@ export async function ingestWebhook(
   const finish = (data: Prisma.PaymentWebhookEventUpdateInput) =>
     prisma.paymentWebhookEvent.update({ where: key, data: { ...data, attempts: { increment: 1 } } });
 
-  if (!parsed.reference) {
+  // Refund notices carry only the provider's own reference.
+  const reference =
+    parsed.reference ??
+    (parsed.providerTransactionId
+      ? (
+          await prisma.paymentTransaction.findFirst({
+            where: { provider: kind, providerTransactionId: parsed.providerTransactionId },
+            select: { providerReference: true },
+          })
+        )?.providerReference
+      : undefined);
+  if (!reference) {
     await finish({ processedAt: new Date(), lastError: 'No payment reference in the payload' });
     return { status: 200, body: { ok: true, ignored: 'no reference' } };
   }
@@ -356,8 +392,10 @@ export async function ingestWebhook(
   try {
     const outcome =
       parsed.status === 'REVERSED'
-        ? await recordProviderReversal(kind, parsed.reference)
-        : (await confirmPaymentByReference(kind, parsed.reference)).outcome;
+        ? await recordProviderReversal(kind, reference)
+        : parsed.refundFailed
+          ? await flagFailedRefund(kind, reference)
+          : (await confirmPaymentByReference(kind, reference)).outcome;
 
     // "Paid", says the webhook; "still pending", says the API. Ask for a retry
     // instead of filing the event away as handled.
@@ -367,7 +405,7 @@ export async function ingestWebhook(
     }
 
     const transaction = await prisma.paymentTransaction.findUnique({
-      where: { provider_providerReference: { provider: kind, providerReference: parsed.reference } },
+      where: { provider_providerReference: { provider: kind, providerReference: reference } },
       select: { id: true },
     });
     await finish({

@@ -170,6 +170,7 @@ export class MonnifyProvider implements PaymentProvider {
       currencyCode?: string;
       transactionReference?: string;
       paymentReference?: string;
+      cardDetails?: unknown;
     }>(path, { method: 'GET' });
 
     return {
@@ -178,6 +179,9 @@ export class MonnifyProvider implements PaymentProvider {
       amountPaidKobo: parseNairaToKobo(body?.amountPaid),
       currency: body?.currency ?? body?.currencyCode ?? null,
       providerTransactionId: body?.transactionReference ?? null,
+      // After a declined card Monnify still says PENDING, but answers every other
+      // card on that page with "Duplicate transaction" (sandbox, 23 Dec 2026).
+      checkoutSpent: mapStatus(body?.paymentStatus) === 'PENDING' && body?.cardDetails != null,
       raw: { ...envelope, responseBody: body },
     };
   }
@@ -225,6 +229,7 @@ export class MonnifyProvider implements PaymentProvider {
       status,
       amountPaidKobo: parseNairaToKobo(data.amountPaid),
       providerTransactionId: txRef,
+      refundFailed: eventType === 'FAILED_REFUND',
       raw: body,
     };
   }
