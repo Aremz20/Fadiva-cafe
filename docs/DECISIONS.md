@@ -71,6 +71,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H22 | **Delivery is priced by location**, by an attendant on WhatsApp (owner's voice note, 22 December 2026). Checkout shows no fee; staff must type one to confirm; an unpriced delivery order cannot be paid online, pickup can. The flat fee remains as a setting | The shop checks each trip in a delivery app, so no fixed price is right. A blank fee is refused so nobody gives delivery away by accident |
 | H23 | **Bank transfer at launch** (owner, 23 December 2026). An admin enters the business account in Settings; it shows only on the private payment page of a confirmed WhatsApp order. Every change of account is written to the audit log. A transfer can be recorded even after the order expired | OPay and Moniepoint come later. A person still has to see the money in the account before an order is paid |
 | H24 | **The site connects through the pooled database address** when the host offers one, five connections per instance | On 23 December 2026 the test site hit "too many connections" during ordinary payment testing: the add-on's `DATABASE_URL` is the direct string |
+| H25 | **Moniepoint (Monnify) only; no OPay for now** (owner's developer, 23 December 2026) | One provider is enough at launch. OPay's code stays, and its button and name stay hidden while it has no keys |
 
 
 ## Superseded / reversed decisions

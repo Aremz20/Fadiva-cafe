@@ -6,7 +6,7 @@ Last reviewed: 22 December 2026. The problems listed here at the previous handov
 
 | Issue | Why it matters | What to do |
 |---|---|---|
-| OPay and Monnify never tested against their real sandboxes | The code follows their published documentation. Real services can still differ | Gate 4 in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) |
+| Monnify card, USSD and refunds, and all of OPay, untested against the real sandboxes | Monnify transfers are proven. OPay is switched off by having no keys | Gate 4 in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) |
 | Monnify does not sign sandbox webhooks | In sandbox, an unsigned webhook is accepted as a hint to go and check. In live, unsigned ones are rejected. Either way only Monnify's own answer marks an order paid | Confirm live webhooks are signed during the first live payment |
 | Email, text messages and photo storage never used with real accounts | No accounts exist yet | Smoke checklist in [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Placeholder content | Products, prices and the pickup address in the seed are invented | The owner fills in the real ones; the seed cannot run in production |

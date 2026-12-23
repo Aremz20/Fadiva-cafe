@@ -40,7 +40,7 @@ export default function RefundsPage() {
 
       <h2>How refunds are paid</h2>
       <p>
-        We send refunds back the way you paid, through OPay, Moniepoint or bank transfer. Your bank may take a few working
+        We send refunds back the way you paid, through Moniepoint or by bank transfer. Your bank may take a few working
         days to show the money.
       </p>
       <p>

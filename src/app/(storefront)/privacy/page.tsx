@@ -31,7 +31,7 @@ export default async function PrivacyPage() {
         <li>Your delivery address, or your chosen pickup time and place.</li>
         <li>What you ordered, any note you add, and how you paid.</li>
         <li>
-          A payment reference from OPay or Moniepoint. You enter card and bank details on their pages. We never see or
+          A payment reference from Moniepoint. You enter card and bank details on its page. We never see or
           store them.
         </li>
         <li>If you pay by bank transfer, the reference and amount of that transfer.</li>
@@ -49,7 +49,7 @@ export default async function PrivacyPage() {
 
       <h2>Who else sees it</h2>
       <ul>
-        <li>OPay and Moniepoint (Monnify), when you pay with them.</li>
+        <li>Moniepoint (Monnify), when you pay online.</li>
         <li>The person delivering your order, who needs your name, phone and address.</li>
         <li>The companies that host this site and its database, and those that send our emails and text messages.</li>
         <li>

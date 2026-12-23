@@ -10,7 +10,7 @@ A Nigerian business that runs **a supermarket, a café and a restaurant under on
 - Staff/admins use a role-gated `/admin` to manage orders, catalog, stock, payments reconciliation, reports, staff and settings.
 - Currency is **Naira (₦)**. Brand: dark charcoal + gold (`#c9973a`), serif display headings + clean sans body. Logo: gold shopping-cart-plus-fork.
 
-Stage: **hardened and tested on a local stack with simulated payments; a TEST deployment runs at fadiva-cafe.vercel.app; NOT live.** Payments have never been exercised against real OPay/Monnify accounts. See `docs/PRODUCTION_READINESS.md` and `docs/KNOWN_ISSUES.md`.
+Stage: **hardened and tested on a local stack with simulated payments; a TEST deployment runs at fadiva-cafe.vercel.app; NOT live.** Monnify transfers have been proven on its real sandbox; card, USSD, refunds and all of OPay have not. OPay is not used at launch (no keys set). See `docs/PRODUCTION_READINESS.md` and `docs/KNOWN_ISSUES.md`.
 
 ## Stack
 
@@ -89,7 +89,7 @@ tests/unit, tests/integration (vitest)   e2e/ (playwright)   scripts/  smoke, de
 3. Prefer small, reviewable changes; don't refactor working code during unrelated work. Add/extend tests for money math and payment logic.
 4. Update the relevant doc in `docs/` (and `docs/DECISIONS.md` for any new architectural decision) in the same change.
 5. Ask the owner before: going live, touching live credentials, changing pricing/fee rules, adding customer accounts, changing the data model destructively, or deleting data.
-6. Don't claim the real OPay/Monnify integrations work — they follow the provider docs and are unverified against real sandboxes.
+6. Don't claim more than `docs/INTEGRATIONS.md` lists as checked on a real sandbox. OPay is unverified and unused; don't add its keys without the owner asking.
 
 ## Where things are documented
 
