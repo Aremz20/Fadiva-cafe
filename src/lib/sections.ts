@@ -15,23 +15,26 @@ export function isSectionSlug(value: unknown): value is SectionSlug {
 
 export const SECTION_META: Record<
   SectionSlug,
-  { label: string; tagline: string; description: string }
+  { label: string; tagline: string; description: string; photo: string }
 > = {
   supermarket: {
     label: 'Supermarket',
     tagline: 'Everyday groceries & household',
     description:
       'Packaged goods, fresh produce and household essentials, sold by unit, pack or weight.',
+    photo: '/images/home/supermarket.webp',
   },
   cafe: {
     label: 'Café',
     tagline: 'Drinks, juice, parfait & bread',
     description: 'Juice, parfait, bread, hot drinks and light snacks.',
+    photo: '/images/home/cafe.webp',
   },
   restaurant: {
     label: 'Restaurant',
     tagline: 'Breakfasts, grills & rice dishes',
     description:
       'Full breakfasts, grilled and peppered mains, and rice dishes, for delivery or pickup.',
+    photo: '/images/home/restaurant.webp',
   },
 };

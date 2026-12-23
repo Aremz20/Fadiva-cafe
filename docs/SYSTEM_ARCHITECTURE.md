@@ -148,7 +148,7 @@ Full detail in [DATABASE.md](DATABASE.md).
 ## 8. Frontend structure
 
 - Route groups: `(storefront)` (header/footer layout) and `admin` (its own `AdminShell`, `.theme-admin` light theme).
-- Brand system: Tailwind tokens in `tailwind.config.ts`, CSS-variable themes in `src/app/globals.css`, fonts kept in `src/app/fonts` (Cormorant Garamond display + Inter body), animated café hero backdrop (CSS keyframes, `prefers-reduced-motion` aware), SVG product illustrations (`product-art.tsx`).
+- Brand system: Tailwind tokens in `tailwind.config.ts`, CSS-variable themes in `src/app/globals.css`, fonts kept in `src/app/fonts` (Cormorant Garamond display + Inter body), photo hero with slow motion (`cafe-backdrop.tsx`, CSS keyframes, `prefers-reduced-motion` aware), SVG illustrations for items without a photo (`product-art.tsx`), stock photos in `public/images` (see `PHOTO_SOURCES.md`).
 - Interactive islands: product options form, quick-add, catalog toolbar (URL-synced filters), cart, 3-step checkout flow, payment method picker, admin shell/forms/charts.
 
 ## 9. Infrastructure

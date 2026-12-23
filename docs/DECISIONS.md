@@ -72,6 +72,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H23 | **Bank transfer at launch** (owner, 23 December 2026). An admin enters the business account in Settings; it shows only on the private payment page of a confirmed WhatsApp order. Every change of account is written to the audit log. A transfer can be recorded even after the order expired | OPay and Moniepoint come later. A person still has to see the money in the account before an order is paid |
 | H24 | **The site connects through the pooled database address** when the host offers one, five connections per instance | On 23 December 2026 the test site hit "too many connections" during ordinary payment testing: the add-on's `DATABASE_URL` is the direct string |
 | H25 | **Moniepoint (Monnify) only; no OPay for now** (owner's developer, 23 December 2026) | One provider is enough at launch. OPay's code stays, and its button and name stay hidden while it has no keys |
+| H26 | **Real photos on the home page, section headers and sample items** (owner's developer, 23 December 2026). Replaces the P8 hero; the SVG illustrations stay for items without a picture | The drawn icons made the shop look empty. They are licensed stock photos, listed in `PHOTO_SOURCES.md`, until Fadiva supplies its own. A real item never gets a stock photo by itself, so customers are not shown a picture of something else |
 
 
 ## Superseded / reversed decisions

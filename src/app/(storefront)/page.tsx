@@ -1,7 +1,8 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { CafeBackdrop } from '@/components/brand/cafe-backdrop';
-import { ProductArt, ProductImage } from '@/components/brand/product-art';
+import { ProductImage } from '@/components/brand/product-art';
 import { buttonClass } from '@/components/ui/button';
 import { Card, Price } from '@/components/ui/primitives';
 import { getFeaturedProducts, sectionSlug } from '@/server/catalog';
@@ -17,8 +18,8 @@ export default async function HomePage() {
       {/* Hero — live café backdrop */}
       <section className="relative overflow-hidden border-b border-border/60">
         <CafeBackdrop />
-        <div className="container-page relative grid gap-10 py-14 sm:py-20 lg:grid-cols-2 lg:items-center lg:py-28">
-          <div className="animate-fade-in">
+        <div className="container-page relative pb-12 pt-[16.5rem] sm:pb-16 sm:pt-[21rem] lg:py-36">
+          <div className="animate-fade-in lg:max-w-xl">
             <p className="eyebrow">Supermarket · Café · Restaurant</p>
             <h1 className="mt-4 text-3xl leading-tight sm:text-5xl lg:text-6xl">
               One brand.<br />Three ways to be fed.
@@ -35,11 +36,6 @@ export default async function HomePage() {
               </Link>
             </div>
           </div>
-          <div className="hidden grid-cols-3 gap-3 lg:grid">
-            {SECTION_SLUGS.map((slug) => (
-              <ProductArt key={slug} name={SECTION_META[slug].label} section={slug} />
-            ))}
-          </div>
         </div>
       </section>
 
@@ -50,7 +46,15 @@ export default async function HomePage() {
           {SECTION_SLUGS.map((slug) => (
             <Link key={slug} href={`/${slug}`} className="group">
               <Card className="h-full overflow-hidden transition-colors group-hover:border-accent/60">
-                <ProductArt name={SECTION_META[slug].label} section={slug} className="aspect-[2/1] rounded-none md:aspect-square" />
+                <div className="relative aspect-[16/10] overflow-hidden bg-surface-3 md:aspect-[4/3]">
+                  <Image
+                    src={SECTION_META[slug].photo}
+                    alt=""
+                    fill
+                    sizes="(min-width: 768px) 33vw, 100vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
+                  />
+                </div>
                 <div className="p-5">
                   <h3 className="text-xl">{SECTION_META[slug].label}</h3>
                   <p className="mt-2 text-sm text-muted">{SECTION_META[slug].description}</p>

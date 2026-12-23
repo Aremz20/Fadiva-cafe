@@ -2,6 +2,52 @@
 import type { PrismaClient, Prisma, Section } from '@prisma/client';
 import { nairaToKobo } from '../src/lib/money';
 
+/** Section, address and name of every sample item. */
+export const DEMO_ITEMS: readonly (readonly [Section, string, string])[] = [
+  ['SUPERMARKET', 'long-grain-rice-5kg', 'Long Grain Rice'],
+  ['SUPERMARKET', 'vegetable-oil-3l', 'Vegetable Oil'],
+  ['SUPERMARKET', 'spaghetti-500g', 'Spaghetti'],
+  ['SUPERMARKET', 'ripe-plantain-bunch', 'Ripe Plantain'],
+  ['SUPERMARKET', 'tomatoes-1kg', 'Tomatoes'],
+  ['SUPERMARKET', 'liquid-detergent-1l', 'Liquid Detergent'],
+  ['SUPERMARKET', 'toilet-roll-9pack', 'Toilet Roll (9 pack)'],
+  ['SUPERMARKET', 'bottled-water-crate', 'Bottled Water (crate)'],
+  ['CAFE', 'tea', 'Tea'],
+  ['CAFE', 'fresh-orange-juice', 'Fresh Orange Juice'],
+  ['CAFE', 'watermelon-juice', 'Watermelon Juice'],
+  ['CAFE', 'greek-yoghurt-parfait', 'Greek Yoghurt Parfait'],
+  ['CAFE', 'banana-bread-slice', 'Banana Bread (slice)'],
+  ['CAFE', 'chicken-pie', 'Chicken Pie'],
+  ['CAFE', 'samosa-2pcs', 'Samosa (2 pcs)'],
+  ['RESTAURANT', 'yam-with-sauce', 'Yam with Sauce'],
+  ['RESTAURANT', 'full-english-breakfast', 'Full English Breakfast'],
+  ['RESTAURANT', 'american-breakfast', 'American Breakfast'],
+  ['RESTAURANT', 'grilled-chicken', 'Grilled Chicken'],
+  ['RESTAURANT', 'peppered-fish', 'Peppered Fish'],
+  ['RESTAURANT', 'jollof-rice', 'Jollof Rice'],
+  ['RESTAURANT', 'fried-rice', 'Fried Rice'],
+  ['RESTAURANT', 'rice-and-stew', 'Rice & Stew'],
+];
+
+/** Stock photo for a sample item (sources: docs/PHOTO_SOURCES.md). */
+const demoPhoto = (slug: string) => `/images/demo/${slug}.webp`;
+
+/**
+ * Gives sample items that have no picture yet their stock photo. Matches on the
+ * sample's section, address and name together, so a real item is never touched.
+ */
+export async function addDemoPhotos(prisma: PrismaClient): Promise<number> {
+  let added = 0;
+  for (const [section, slug, name] of DEMO_ITEMS) {
+    const { count } = await prisma.product.updateMany({
+      where: { section, slug, name, imageUrl: null },
+      data: { imageUrl: demoPhoto(slug) },
+    });
+    added += count;
+  }
+  return added;
+}
+
 export async function seedDemoCatalog(prisma: PrismaClient) {
   async function upsertCategory(section: Section, name: string, slug: string, sortOrder: number) {
     return prisma.category.upsert({
@@ -35,6 +81,7 @@ export async function seedDemoCatalog(prisma: PrismaClient) {
         name: input.name,
         slug: input.slug,
         description: input.description,
+        imageUrl: demoPhoto(input.slug),
         priceKobo: nairaToKobo(input.naira),
         sku: input.sku,
         unitType: input.unitType,
