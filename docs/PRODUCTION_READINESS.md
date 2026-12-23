@@ -11,7 +11,7 @@ Last reviewed: 22 December 2026.
 | 1 | Code pushed, tested on GitHub and merged | Developer | **Done**, 22 December 2026 |
 | 2 | Hosting, database, storage and email accounts created | Owner (costs money) | Test hosting and database exist. Company accounts waiting |
 | 3 | Staging deployment passes the smoke checklist in [DEPLOYMENT.md](DEPLOYMENT.md) | Developer | Started. Needs an administrator, products, a WhatsApp number and R2 |
-| 4 | Real **sandbox** payments through Monnify: success, abandoned, wrong amount and webhook **done 23 December 2026**; card, USSD and refund still to do. OPay is not used at launch (H25) | Developer, with the owner's sandbox keys | Blocked by 3 |
+| 4 | Real **sandbox** payments through Monnify: success, abandoned, declined card, card, wrong amount and webhook **done 23 December 2026**; USSD and a finished refund still to do. OPay is not used at launch (H25) | Developer, with the owner's sandbox keys | Blocked by 3 |
 | 5 | Placeholder catalogue, prices, address, hours and contacts replaced | Owner | Waiting |
 | 6 | Policy pages reviewed by a lawyer, and their blanks filled in | Owner | Reviewed, as reported on 22 December 2026. Blanks waiting for the owner's answers |
 | 7 | Owner signs off the sandbox results in writing | Owner | Blocked by 4 |
@@ -60,7 +60,7 @@ These have a working default. Changing them is quick.
 
 ## What was not verified
 
-- Monnify card, USSD and refunds on its real sandbox (transfers were proven on 23 December 2026), and anything at all on OPay's.
+- Monnify USSD and a completed refund on its real sandbox (transfers and cards were proven on 23 December 2026), and anything at all on OPay's.
 - Real delivery by Resend or Termii, and real uploads to Cloudflare R2. No accounts exist yet. Requests are tested against stand-ins.
 - The 15-minute schedule on Vercel. The deployment and the CI workflow have both run successfully.
 - Real phones, Safari and Firefox. Testing used Chrome at phone and desktop sizes.

@@ -36,7 +36,11 @@ Checkout talks only to the `PaymentProvider` interface (`types.ts`): `initiate`,
 - [x] Backing out returns to the order, and paying again works
 - [x] A ₦500 transfer for a ₦1,400 order: Monnify kept it pending with ₦0 received, and the order stayed unpaid
 
-Not yet: card, USSD, expiry, refunds, and anything on OPay.
+- [x] Card: a declined card leaves the order unpaid, and a second card then works. Monnify refuses every further card on the same page ("Duplicate transaction"), so paying again opens a new page
+- [ ] USSD: the developer's test account answers "USSD provider not configured". Check it on Fadiva's own account, and ask Monnify to enable it or drop it from `paymentMethods`
+- [ ] Refund: accepted by the API (`FDV-TEST-REFUND-1`, order FDV-20261223-983BC), still pending when last checked. Staff send refunds in Monnify's dashboard and record them here. Monnify has to enable refunds on the live account, and the refund webhook has its own address field
+
+Not yet: card with OTP or 3DS, expiry, and anything on OPay.
 
 ### To check with real sandbox keys
 
