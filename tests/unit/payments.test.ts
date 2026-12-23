@@ -5,6 +5,7 @@ import { clearMonnifyTokenCache, MonnifyProvider } from '@/server/payments/monni
 import { callbackSignature, OpayProvider } from '@/server/payments/opay';
 import { configuredProviders, getPaymentProvider, paymentsAreMocked } from '@/server/payments/registry';
 import { amountMatches, koboToNairaNumber, nairaNumberToKobo, parseKobo, parseNairaToKobo, safeEqualHex } from '@/server/payments/util';
+import { returnReference } from '@/lib/return-reference';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -224,4 +225,15 @@ describe('Monnify', () => {
     });
     expect(bodyOf(1)).toMatchObject({ amount: 2500.5, currencyCode: 'NGN', contractCode: '1234567890', paymentReference: 'R1', redirectUrl: 'http://x' });
   });
+});
+
+it.each([
+  ['R-1', 'R-1'],
+  ['R-1?paymentReference=R-1', 'R-1'], // what Monnify's sandbox really sends
+  [['R-1', 'theirs'], 'R-1'],
+  [undefined, null],
+  ['', null],
+  ['x'.repeat(101), null],
+])('finds our reference in the return address: %j', (ref, expected) => {
+  expect(returnReference(ref)).toBe(expected);
 });
