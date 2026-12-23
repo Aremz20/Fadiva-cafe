@@ -1,9 +1,9 @@
+import Image from 'next/image';
 import { cn } from '@/lib/cn';
 
 /**
- * "Live" café backdrop for the home hero — a warm ambient scene with a slow
- * light glow, a rising ribbon of steam off a cup and drifting light motes.
- * Pure CSS/SVG (no video, no external asset); freezes under
+ * "Live" backdrop for the home hero: a real plate of food with a slow push-in,
+ * a warm light glow and drifting light motes. Freezes under
  * `prefers-reduced-motion`. Animation classes/keyframes are in globals.css.
  */
 export function CafeBackdrop({ className }: { className?: string }) {
@@ -20,6 +20,18 @@ export function CafeBackdrop({ className }: { className?: string }) {
 
   return (
     <div className={cn('cafe-backdrop pointer-events-none absolute inset-0 overflow-hidden', className)} aria-hidden="true">
+      {/* phone: the plate fills the top and the words sit under it; desktop: it fills the right */}
+      <div className="absolute inset-x-0 top-0 h-[19rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_45%,transparent)] sm:h-[24rem] lg:left-[34%] lg:h-full lg:[mask-image:linear-gradient(to_right,transparent,black_45%)]">
+        <Image
+          src="/images/home/hero.webp"
+          alt=""
+          fill
+          priority
+          sizes="(min-width: 1024px) 66vw, 100vw"
+          className="cafe-photo object-cover object-[50%_45%]"
+        />
+      </div>
+
       {/* window light */}
       <div className="cafe-glow absolute -right-24 -top-32 h-[28rem] w-[28rem] rounded-full bg-gold-300/25 blur-[90px]" />
 
@@ -38,30 +50,6 @@ export function CafeBackdrop({ className }: { className?: string }) {
           }}
         />
       ))}
-
-      {/* cup + steam, lower-left */}
-      <svg
-        viewBox="0 0 200 200"
-        className="absolute -bottom-6 left-[4%] h-64 w-64 text-accent/25 sm:left-[8%]"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <g className="cafe-steam" stroke="currentColor" strokeWidth="4">
-          <path d="M84 96c-8-10 8-18 0-30s8-18 0-30" />
-          <path d="M104 96c-8-12 8-20 0-32s8-16 0-28" />
-          <path d="M124 96c-8-10 8-16 0-28s8-18 0-28" />
-        </g>
-        <path d="M56 104h96v34a34 34 0 0 1-34 34H90a34 34 0 0 1-34-34z" />
-        <path d="M152 110h14a20 20 0 0 1 0 40h-8" />
-        <path d="M48 182h112" />
-      </svg>
-
-      {/* scrim so hero text stays legible */}
-      <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/85 to-surface/40" />
-      <div className="absolute inset-0 bg-gradient-to-t from-surface/90 via-transparent to-surface/30" />
     </div>
   );
 }

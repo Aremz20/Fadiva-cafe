@@ -21,6 +21,7 @@
 | [TESTING.md](TESTING.md) | What is tested, and what is not |
 | [FEATURES.md](FEATURES.md) | What exists |
 | [DECISIONS.md](DECISIONS.md) | Why it is the way it is |
+| [PHOTO_SOURCES.md](PHOTO_SOURCES.md) | Where each stock photo came from, and which to replace |
 
 | Background | |
 |---|---|
