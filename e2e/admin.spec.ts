@@ -75,7 +75,8 @@ test('too many wrong passwords lock the account for a while', async ({ page }) =
 
 test('create a product with a photo and options, sell it, change it', async ({ page }, info) => {
   const problems = watchConsole(page);
-  const name = `Test Smoothie ${info.project.name}`;
+  // Its own name each try: a slow first attempt may have saved the product already.
+  const name = `Test Smoothie ${info.project.name} ${info.repeatEachIndex}${info.retry}`;
   await signIn(page, ADMIN);
   await page.goto('/admin/catalog/cafe/new');
   await page.getByLabel('Name', { exact: true }).fill(name);
@@ -99,7 +100,8 @@ test('create a product with a photo and options, sell it, change it', async ({ p
   });
   await expect(page.getByText('Replace photo')).toBeVisible();
   await page.getByRole('button', { name: 'Create product' }).click();
-  await expect(page.getByText('Product saved.')).toBeVisible();
+  // Saving a photo also makes the dev server compile the next page; 15 s was too short on CI.
+  await expect(page.getByText('Product saved.')).toBeVisible({ timeout: 45_000 });
 
   const slug = name.toLowerCase().replaceAll(' ', '-');
   await page.goto(`/cafe/${slug}`);
