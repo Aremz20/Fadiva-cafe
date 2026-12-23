@@ -24,6 +24,9 @@ export interface EffectiveSettings {
   orderAlertEmails: string;
   whatsappCheckoutEnabled: boolean;
   manualPaymentsEnabled: boolean;
+  bankName: string;
+  bankAccountName: string;
+  bankAccountNumber: string;
 }
 
 const DEFAULTS: EffectiveSettings = {
@@ -44,6 +47,9 @@ const DEFAULTS: EffectiveSettings = {
   orderAlertEmails: '',
   whatsappCheckoutEnabled: true,
   manualPaymentsEnabled: false,
+  bankName: '',
+  bankAccountName: '',
+  bankAccountNumber: '',
 };
 
 export async function getSettings(): Promise<EffectiveSettings> {

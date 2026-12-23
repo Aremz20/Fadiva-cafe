@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ActionForm, CopyLink, SubmitButton } from '@/components/admin/action-form';
 import { fieldClass, PageHeader, Panel, PROVIDER_LABEL, sentence, StatusPill, Table, Td, Th } from '@/components/admin/ui';
 import { requireStaff } from '@/lib/auth-helpers';
+import { bankDetails } from '@/lib/bank-details';
 import { formatBusiness } from '@/lib/business-time';
 import { cn } from '@/lib/cn';
 import { deliveryFeePending } from '@/lib/delivery-fee';
@@ -14,6 +15,7 @@ import { whatsappLink } from '@/lib/whatsapp';
 import { getOrderDetail, type AdminOrder } from '@/server/admin/orders';
 import { sectionSlug } from '@/server/catalog';
 import { orderUrl } from '@/server/notifications';
+import { configuredProviders } from '@/server/payments/registry';
 import { getSettings } from '@/server/settings';
 import {
   confirmWhatsapp,
@@ -81,11 +83,20 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
 
       {toConfirm && order.canAct && <ConfirmPanel order={order} />}
 
+      {order.status === 'EXPIRED' && order.channel === 'WHATSAPP' && order.confirmedAt && isAdmin && settings.manualPaymentsEnabled && (
+        <Panel title="Did the customer pay before this expired?">
+          <TransferForm order={order} />
+        </Panel>
+      )}
+
       {confirmedUnpaid && order.canAct && (
         <Panel title="Waiting for the customer to pay">
           <p className="text-sm">
-            Final amount <strong>{formatNaira(order.totalKobo)}</strong>. The order becomes paid by itself when the payment
-            provider confirms the money.
+            Final amount <strong>{formatNaira(order.totalKobo)}</strong>. {configuredProviders().length > 0
+              ? 'Online payments mark the order as paid by themselves.'
+              : bankDetails(settings)
+                ? 'The payment link shows the customer your bank details. An administrator records the transfer once the money arrives.'
+                : 'Online payment is not connected, and no bank details are set in Settings, so the customer cannot pay from the link yet.'}
           </p>
           <CopyLink link={orderUrl(order.accessToken)} label="Copy payment link" />
           {digits && (

@@ -318,6 +318,67 @@ test('delivery by location: no fee at checkout, and staff must enter one to conf
   }
 });
 
+test('bank transfer: admin sets the account, customer sees it, admin records the money', async ({ page, browser }, info) => {
+  try {
+    await signIn(page, ADMIN);
+    await page.goto('/admin/settings');
+    const save = page.getByRole('button', { name: 'Save settings' });
+    await page.getByLabel('Let administrators mark a WhatsApp order as paid by bank transfer').check();
+    await page.getByLabel('Bank', { exact: true }).fill('Example Bank');
+    await page.getByLabel('Account name').fill('Fadiva Test Account');
+    await page.getByLabel('Account number').fill('12345');
+    await save.click();
+    await expect(page.getByText('The account number must be 10 digits')).toBeVisible();
+    await page.getByLabel('Account number').fill('0123 456 789');
+    await save.click();
+    await expect(page.getByText('Settings saved.')).toBeVisible();
+    await expectNoOverflow(page);
+
+    const email = `bank-${info.project.name}@example.com`;
+    const customer = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });
+    await customer.route('https://wa.me/**', (r) => r.fulfill({ contentType: 'text/html', body: 'WhatsApp' }));
+    const shop = await customer.newPage();
+    await addSimple(shop, 'cafe', 'Chicken Pie');
+    await shop.goto('/checkout');
+    await fillDelivery(shop);
+    await fillContact(shop, email);
+    await shop.getByRole('button', { name: 'Order on WhatsApp' }).click();
+    await shop.waitForURL(/wa\.me/);
+    const order = await db.order.findFirstOrThrow({ where: { guestEmail: email }, orderBy: { placedAt: 'desc' } });
+
+    // Not before an attendant has confirmed the order.
+    await shop.goto(`/checkout/payment/${order.accessToken}`);
+    await expect(shop.getByText('0123456789')).toHaveCount(0);
+
+    await page.goto(`/admin/orders/${order.orderNumber}`);
+    await page.getByLabel('Delivery fee (₦)').fill('1000');
+    await page.getByRole('button', { name: 'Confirm order' }).click();
+    await expect(page.getByText('Final amount ₦2,400.00')).toBeVisible();
+
+    await shop.goto(`/checkout/payment/${order.accessToken}`);
+    await expect(shop.getByText('0123456789')).toBeVisible();
+    await expect(shop.getByText('Fadiva Test Account')).toBeVisible();
+    await expect(shop.getByText(order.orderNumber, { exact: true })).toBeVisible();
+    await expectNoOverflow(shop);
+    if (process.env.SHOT) await shop.screenshot({ path: process.env.SHOT, fullPage: true });
+
+    await page.getByText('Customer paid by bank transfer instead').click();
+    await page.getByLabel('Amount received (₦)').fill('2400');
+    await page.getByLabel('Bank transfer reference').fill(`TRF-${info.project.name}-${order.orderNumber}`);
+    await page.getByLabel(/I have seen this money/).check();
+    await page.getByRole('button', { name: 'Record transfer' }).click();
+    await page.getByRole('button', { name: 'Yes, go ahead' }).click();
+    await expect.poll(async () => (await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('RECEIVED');
+    await shop.goto(`/order/${order.accessToken}`);
+    await expect(shop.getByRole('heading', { name: 'Order confirmed' })).toBeVisible();
+    await customer.close();
+  } finally {
+    await db.settings.updateMany({
+      data: { manualPaymentsEnabled: false, bankName: '', bankAccountName: '', bankAccountNumber: '' },
+    });
+  }
+});
+
 test('settings, categories, pickup hours, reports and downloads', async ({ page }) => {
   await signIn(page, ADMIN);
   await page.goto('/admin/settings');

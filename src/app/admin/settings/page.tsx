@@ -116,6 +116,15 @@ export default async function SettingsPage() {
               When this is off, WhatsApp customers pay through their secure link and the provider confirms the money. When it is
               on, the check is a person looking at your bank account, so only turn it on if you trust that step.
             </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Text name="bankName" label="Bank" value={s.bankName} />
+              <Text name="bankAccountNumber" label="Account number" value={s.bankAccountNumber} hint="10 digits" />
+              <Text name="bankAccountName" label="Account name" value={s.bankAccountName} hint="Exactly as the bank shows it" wide />
+            </div>
+            <p className="mt-2 text-sm text-muted">
+              Customers see this account when they pay for a confirmed WhatsApp order, as long as the bank transfer box above
+              is ticked. Check the number carefully: money sent to a wrong account is hard to get back.
+            </p>
           </fieldset>
 
           <div>

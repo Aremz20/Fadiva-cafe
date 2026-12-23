@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
+import { bankDetails } from '@/lib/bank-details';
 import { inBusinessTz } from '@/lib/business-time';
 import { realOrNull } from '@/lib/placeholder';
 import { SECTION_META, SECTION_SLUGS } from '@/lib/sections';
+import { configuredProviders } from '@/server/payments/registry';
 import { getDisplaySettings } from '@/server/settings';
 
 const HELP = [
@@ -21,6 +23,8 @@ const LEGAL = [
 export async function SiteFooter() {
   const s = await getDisplaySettings();
   const details = [realOrNull(s.addressText), realOrNull(s.openingHoursText), realOrNull(s.supportPhone)].filter(Boolean);
+  const providers = configuredProviders().map((p) => (p === 'OPAY' ? 'OPay' : 'Moniepoint'));
+  const pay = providers.length > 0 ? `Pay securely with ${providers.join(' or ')}` : bankDetails(s) ? 'Pay by bank transfer' : null;
   return (
     <footer className="mt-16 border-t border-border/70 bg-surface-2 sm:mt-24">
       <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -40,7 +44,7 @@ export async function SiteFooter() {
       <div className="border-t border-border/70">
         <div className="container-page flex flex-col gap-2 py-6 text-sm text-muted sm:flex-row sm:justify-between">
           <span>© {inBusinessTz().getFullYear()} {s.legalName || s.businessName}</span>
-          <span>Pay securely with OPay or Moniepoint</span>
+          {pay && <span>{pay}</span>}
         </div>
       </div>
     </footer>

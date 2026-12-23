@@ -28,6 +28,12 @@ const settingsSchema = z.object({
   deliveryFeeFlatKobo: naira('delivery fee', 1_000_000),
   deliveryEstimateText: z.string().max(200),
   pricesSubjectToChangeNote: z.string().max(300),
+  bankName: z.string().max(80),
+  bankAccountName: z.string().max(120),
+  bankAccountNumber: z
+    .string()
+    .transform((v) => v.replace(/[\s-]/g, ''))
+    .pipe(z.string().regex(/^(\d{10})?$/, 'The account number must be 10 digits')),
   orderAlertEmails: z
     .string()
     .max(1000)
@@ -50,6 +56,9 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
     deliveryFeeFlatKobo: formData.get('deliveryFeeNaira') || undefined,
     deliveryEstimateText: text(formData, 'deliveryEstimateText'),
     pricesSubjectToChangeNote: text(formData, 'pricesSubjectToChangeNote'),
+    bankName: text(formData, 'bankName'),
+    bankAccountName: text(formData, 'bankAccountName'),
+    bankAccountNumber: text(formData, 'bankAccountNumber'),
     orderAlertEmails: text(formData, 'orderAlertEmails', 1000),
   });
   if (!parsed.success) return failed(parsed.error.issues[0]?.message ?? 'Please check the form.');
@@ -70,6 +79,11 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
     return failed('Delivery fees by location are agreed on WhatsApp. Turn WhatsApp orders on, or use one flat fee.');
   }
 
+  const bank = [data.bankName, data.bankAccountName, data.bankAccountNumber];
+  if (bank.some(Boolean) && !bank.every(Boolean)) {
+    return failed('Fill in the bank, account name and account number, or leave all three empty.');
+  }
+
   const before = await prisma.settings.findUnique({ where: { id: SETTINGS_ID } });
   const changed = Object.entries(data)
     .filter(([k, v]) => before?.[k as keyof typeof before] !== v)
@@ -77,7 +91,17 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
   await prisma.$transaction([
     prisma.settings.upsert({ where: { id: SETTINGS_ID }, update: data, create: { id: SETTINGS_ID, ...data } }),
     prisma.auditLog.create({
-      data: { actorId: admin.id, action: 'settings.updated', entity: 'Settings', entityId: SETTINGS_ID, meta: { changed } },
+      data: { actorId: admin.id, action: 'settings.updated', entity: 'Settings', entityId: SETTINGS_ID, meta: {
+          changed,
+          // Where customers' money goes: keep a trail of every change to it.
+          ...(changed.some((k) => k.startsWith('bank'))
+            ? {
+                bankFrom: before ? `${before.bankName} ${before.bankAccountNumber}`.trim() : '',
+                bankTo: `${data.bankName} ${data.bankAccountNumber}`.trim(),
+              }
+            : {}),
+        },
+      },
     }),
   ]);
   revalidatePath('/', 'layout');

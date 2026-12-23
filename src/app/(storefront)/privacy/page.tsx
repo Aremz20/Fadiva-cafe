@@ -34,6 +34,7 @@ export default async function PrivacyPage() {
           A payment reference from OPay or Moniepoint. You enter card and bank details on their pages. We never see or
           store them.
         </li>
+        <li>If you pay by bank transfer, the reference and amount of that transfer.</li>
         <li>
           Your internet address, in scrambled form and only for a short time, to stop people abusing sign-in, order
           lookup and checkout.
