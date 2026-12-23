@@ -2,18 +2,18 @@
 
 Last reviewed: 22 December 2026.
 
-**Verdict: the software is ready for a staging deployment and real sandbox testing. It is not ready to take real money until the gates below are passed.** Nothing has been deployed and no live credential has been used.
+**Verdict: deployed for testing at https://fadiva-cafe.vercel.app, on the developer's own Vercel (free plan). It is not ready to take real money until the gates below are passed.** The test site has no payment keys and no live credential has been used. It moves to the company's Vercel before launch.
 
 ## Gates before real customers
 
 | # | Gate | Who | State |
 |---|---|---|---|
-| 1 | GitHub access so the branch can be pushed and reviewed | Owner | Waiting |
-| 2 | Hosting, database, storage and email accounts created | Owner (costs money) | Waiting |
-| 3 | Staging deployment passes the smoke checklist in [DEPLOYMENT.md](DEPLOYMENT.md) | Developer | Blocked by 1, 2 |
-| 4 | Real **sandbox** payments through OPay and Monnify: success, failure, abandoned, wrong amount, webhook, refund | Developer, with the owner's sandbox keys | Blocked by 3 |
+| 1 | Code pushed, tested on GitHub and merged | Developer | **Done**, 22 December 2026 |
+| 2 | Hosting, database, storage and email accounts created | Owner (costs money) | Test hosting and database exist. Company accounts waiting |
+| 3 | Staging deployment passes the smoke checklist in [DEPLOYMENT.md](DEPLOYMENT.md) | Developer | Started. Needs an administrator, products, a WhatsApp number and R2 |
+| 4 | Real **sandbox** payments through Monnify: success, abandoned, wrong amount and webhook **done 23 December 2026**; card, USSD and refund still to do. OPay is not used at launch (H25) | Developer, with the owner's sandbox keys | Blocked by 3 |
 | 5 | Placeholder catalogue, prices, address, hours and contacts replaced | Owner | Waiting |
-| 6 | Policy pages reviewed, ideally by a Nigerian lawyer | Owner | Waiting |
+| 6 | Policy pages reviewed by a lawyer, and their blanks filled in | Owner | Reviewed, as reported on 22 December 2026. Blanks waiting for the owner's answers |
 | 7 | Owner signs off the sandbox results in writing | Owner | Blocked by 4 |
 | 8 | One small live payment per provider, checked to the kobo and refunded | Owner and developer | Blocked by 7 |
 
@@ -29,7 +29,7 @@ Last reviewed: 22 December 2026.
 | Product photos | Square, 1000 px or more. Drawings are shown until then | Admin → Catalog → a product → Upload photo |
 | Registered business details | Registered name and RC number | Admin → Settings |
 | Policy decisions | The points marked "Owner to confirm" on `/privacy`, `/terms`, `/delivery`, `/refunds` | Tell the developer; the wording is in those pages |
-| Payment keys | OPay: merchant ID, public key, private key. Monnify: API key, secret key, contract code. **Sandbox first**, live only after sign-off | Vercel, never email or chat |
+| Payment keys | Monnify, from **Fadiva's own** account (its name shows to customers): API key, secret key, contract code. **Sandbox first**, live only after sign-off | Vercel, never email or chat |
 | Accounts | Vercel Pro, Prisma Postgres, Cloudflare R2, Resend, Termii (optional), Sentry (optional) | See [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Domain | Access to the Namecheap account | DNS records in DEPLOYMENT.md |
 
@@ -42,7 +42,7 @@ These have a working default. Changing them is quick.
 1. **Bank transfer recording is off.** The brief says an order becomes paid only after the provider confirms it. An administrator can tick "Let administrators mark a WhatsApp order as paid by bank transfer" in Settings. That is a deliberate exception: it needs a bank reference, the exact amount, and is logged against the person's name.
 2. **Mixed orders** (say, café and supermarket items) can only be moved along by an administrator or someone who has every section in the order.
 3. **How long stock is held:** 60 minutes for online orders. WhatsApp orders hold nothing until an attendant confirms, then 12 hours to pay. Unconfirmed WhatsApp orders lapse after 24 hours.
-4. **Fees:** ₦1,500 delivery and ₦200 packaging on orders with food, both editable in Settings.
+4. **Fees:** delivery priced by location on WhatsApp (staff enter it when confirming), and ₦200 packaging on orders with food, both editable in Settings.
 
 ## What was verified, and how
 
@@ -60,8 +60,8 @@ These have a working default. Changing them is quick.
 
 ## What was not verified
 
-- Any payment through the real OPay or Monnify sandbox. The code follows their published documentation, and OPay's published signature example is one of the tests. **Treat both as unproven until gate 4.**
+- Monnify card, USSD and refunds on its real sandbox (transfers were proven on 23 December 2026), and anything at all on OPay's.
 - Real delivery by Resend or Termii, and real uploads to Cloudflare R2. No accounts exist yet. Requests are tested against stand-ins.
-- Vercel itself: the deployment, the 15-minute schedule and the CI workflow have not run.
+- The 15-minute schedule on Vercel. The deployment and the CI workflow have both run successfully.
 - Real phones, Safari and Firefox. Testing used Chrome at phone and desktop sizes.
 - Load testing.

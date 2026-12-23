@@ -16,6 +16,7 @@ export interface EffectiveSettings {
   legalName: string;
   packagingFeeKobo: number;
   deliveryFeeFlatKobo: number;
+  deliveryFeeByLocation: boolean;
   deliveryEnabled: boolean;
   pickupEnabled: boolean;
   deliveryEstimateText: string;
@@ -23,6 +24,9 @@ export interface EffectiveSettings {
   orderAlertEmails: string;
   whatsappCheckoutEnabled: boolean;
   manualPaymentsEnabled: boolean;
+  bankName: string;
+  bankAccountName: string;
+  bankAccountNumber: string;
 }
 
 const DEFAULTS: EffectiveSettings = {
@@ -35,6 +39,7 @@ const DEFAULTS: EffectiveSettings = {
   legalName: '',
   packagingFeeKobo: 20000,
   deliveryFeeFlatKobo: 150000,
+  deliveryFeeByLocation: true,
   deliveryEnabled: true,
   pickupEnabled: true,
   deliveryEstimateText: 'Typically 45–90 minutes after payment is confirmed, during opening hours.',
@@ -42,6 +47,9 @@ const DEFAULTS: EffectiveSettings = {
   orderAlertEmails: '',
   whatsappCheckoutEnabled: true,
   manualPaymentsEnabled: false,
+  bankName: '',
+  bankAccountName: '',
+  bankAccountNumber: '',
 };
 
 export async function getSettings(): Promise<EffectiveSettings> {

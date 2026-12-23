@@ -22,12 +22,21 @@ export default async function DeliveryPage() {
       {s.deliveryEnabled ? (
         <>
           <p>
-            Delivery costs a flat {formatNaira(s.deliveryFeeFlatKobo, { decimals: false })} per order. For WhatsApp orders,
-            the attendant confirms the fee with you.
+            {s.deliveryFeeByLocation ? (
+              <>
+                The delivery fee depends on where you are. Send your order on WhatsApp and an attendant will tell you the
+                fee for your address. You only pay once you have the full amount.
+              </>
+            ) : (
+              <>
+                Delivery costs a flat {formatNaira(s.deliveryFeeFlatKobo, { decimals: false })} per order. For WhatsApp
+                orders, the attendant confirms the fee with you.
+              </>
+            )}
           </p>
           {s.deliveryEstimateText && <p>{s.deliveryEstimateText}</p>}
           <p>
-            Where we deliver: <OwnerToConfirm>the areas covered</OwnerToConfirm>
+            Not sure if we deliver to you? <Link href="/contact">Message us</Link> with your area before you order.
           </p>
           <p>
             Please keep your phone on. If we cannot reach you or find the address, we will contact you on the number you

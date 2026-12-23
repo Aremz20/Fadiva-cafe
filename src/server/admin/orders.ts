@@ -134,7 +134,7 @@ export type AdminOrder = NonNullable<Awaited<ReturnType<typeof getOrderDetail>>>
 export async function orderForAction(viewer: Viewer, orderId: string) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { id: true, orderNumber: true, items: { select: { section: true } } },
+    select: { id: true, orderNumber: true, fulfillmentType: true, items: { select: { section: true } } },
   });
   if (!order || !canActOnOrder(viewer, [...new Set(order.items.map((i) => i.section))])) return null;
   return order;

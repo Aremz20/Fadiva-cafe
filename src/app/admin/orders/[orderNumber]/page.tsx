@@ -3,8 +3,10 @@ import { notFound } from 'next/navigation';
 import { ActionForm, CopyLink, SubmitButton } from '@/components/admin/action-form';
 import { fieldClass, PageHeader, Panel, PROVIDER_LABEL, sentence, StatusPill, Table, Td, Th } from '@/components/admin/ui';
 import { requireStaff } from '@/lib/auth-helpers';
+import { bankDetails } from '@/lib/bank-details';
 import { formatBusiness } from '@/lib/business-time';
 import { cn } from '@/lib/cn';
+import { deliveryFeePending } from '@/lib/delivery-fee';
 import { formatNaira } from '@/lib/money';
 import { nextStatuses, ORDER_STATUS_LABEL } from '@/lib/order-status';
 import { toInternationalDigits } from '@/lib/phone';
@@ -13,6 +15,7 @@ import { whatsappLink } from '@/lib/whatsapp';
 import { getOrderDetail, type AdminOrder } from '@/server/admin/orders';
 import { sectionSlug } from '@/server/catalog';
 import { orderUrl } from '@/server/notifications';
+import { configuredProviders } from '@/server/payments/registry';
 import { getSettings } from '@/server/settings';
 import {
   confirmWhatsapp,
@@ -80,11 +83,20 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
 
       {toConfirm && order.canAct && <ConfirmPanel order={order} />}
 
+      {order.status === 'EXPIRED' && order.channel === 'WHATSAPP' && order.confirmedAt && isAdmin && settings.manualPaymentsEnabled && (
+        <Panel title="Did the customer pay before this expired?">
+          <TransferForm order={order} />
+        </Panel>
+      )}
+
       {confirmedUnpaid && order.canAct && (
         <Panel title="Waiting for the customer to pay">
           <p className="text-sm">
-            Final amount <strong>{formatNaira(order.totalKobo)}</strong>. The order becomes paid by itself when the payment
-            provider confirms the money.
+            Final amount <strong>{formatNaira(order.totalKobo)}</strong>. {configuredProviders().length > 0
+              ? 'Online payments mark the order as paid by themselves.'
+              : bankDetails(settings)
+                ? 'The payment link shows the customer your bank details. An administrator records the transfer once the money arrives.'
+                : 'Online payment is not connected, and no bank details are set in Settings, so the customer cannot pay from the link yet.'}
           </p>
           <CopyLink link={orderUrl(order.accessToken)} label="Copy payment link" />
           {digits && (
@@ -258,6 +270,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
 }
 
 function ConfirmPanel({ order }: { order: AdminOrder }) {
+  const feePending = deliveryFeePending(order);
   return (
     <Panel title="Confirm this WhatsApp order">
       <p className="text-sm text-muted">
@@ -295,7 +308,8 @@ function ConfirmPanel({ order }: { order: AdminOrder }) {
           {order.fulfillmentType === 'DELIVERY' && (
             <label className="text-sm">
               Delivery fee (₦)
-              <input name="deliveryFeeNaira" type="number" min={0} step="0.01" defaultValue={order.deliveryFeeKobo / 100} className={cn(fieldClass, 'mt-1 w-full')} />
+              <input name="deliveryFeeNaira" type="number" min={0} step="0.01" required defaultValue={feePending ? undefined : order.deliveryFeeKobo / 100} className={cn(fieldClass, 'mt-1 w-full')} />
+              {feePending && <span className="mt-1 block text-xs text-muted">Check the price for this address first</span>}
             </label>
           )}
           <label className="text-sm">
@@ -309,7 +323,8 @@ function ConfirmPanel({ order }: { order: AdminOrder }) {
         </div>
         <p className="text-sm">
           Customer&apos;s estimate: <strong>{formatNaira(order.totalKobo)}</strong>
-          {order.packagingFeeKobo > 0 && <span className="text-muted">, including {formatNaira(order.packagingFeeKobo)} packaging</span>}. The
+          {order.packagingFeeKobo > 0 && <span className="text-muted">, including {formatNaira(order.packagingFeeKobo)} packaging</span>}
+          {feePending && <span className="text-muted">, not including delivery</span>}. The
           final total is worked out when you confirm.
         </p>
         <SubmitButton pendingText="Confirming…">Confirm order</SubmitButton>

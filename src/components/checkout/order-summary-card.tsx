@@ -1,8 +1,11 @@
 import { Card } from '@/components/ui/primitives';
+import { deliveryFeePending } from '@/lib/delivery-fee';
 import { formatNaira } from '@/lib/money';
 
 interface SummaryOrder {
   orderNumber: string;
+  status: string;
+  fulfillmentType: string;
   subtotalKobo: number;
   packagingFeeKobo: number;
   deliveryFeeKobo: number;
@@ -39,6 +42,12 @@ export function OrderSummaryCard({ order, totalLabel = 'Total' }: { order: Summa
         <Row label="Subtotal" value={order.subtotalKobo} muted />
         {order.packagingFeeKobo > 0 && <Row label="Packaging fee" value={order.packagingFeeKobo} muted />}
         {order.deliveryFeeKobo > 0 && <Row label="Delivery fee" value={order.deliveryFeeKobo} muted />}
+        {deliveryFeePending(order) && (
+          <div className="flex justify-between gap-4 text-muted">
+            <dt>Delivery fee</dt>
+            <dd>To be confirmed</dd>
+          </div>
+        )}
         {order.discountKobo > 0 && <Row label="Discount" value={-order.discountKobo} muted />}
         <Row label={totalLabel} value={order.totalKobo} className="border-t border-border pt-2 text-base font-semibold" />
       </dl>

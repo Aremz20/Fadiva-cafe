@@ -421,7 +421,8 @@ export async function reconcilePendingPayments(take = 25): Promise<{ checked: nu
 
 /**
  * An administrator has seen a bank transfer land in the business account.
- * Only for WhatsApp orders an attendant already confirmed, only when the owner
+ * Only for WhatsApp orders an attendant already confirmed (including ones that
+ * expired overnight before anyone could check the bank), only when the owner
  * has switched it on, and only for the exact amount. The bank reference is
  * unique, so one transfer cannot be used for two orders.
  */
@@ -439,7 +440,7 @@ export async function recordManualPayment(
       if (!settings?.manualPaymentsEnabled) throw new TransitionError('Recording bank transfers is switched off in Settings.');
 
       const order = await lockOrder(tx, input.orderId);
-      if (order.channel !== 'WHATSAPP' || order.status !== 'PENDING_PAYMENT' || !order.confirmedAt) {
+      if (order.channel !== 'WHATSAPP' || !['PENDING_PAYMENT', 'EXPIRED'].includes(order.status) || !order.confirmedAt) {
         throw new TransitionError('Only a confirmed WhatsApp order that is awaiting payment can be marked paid this way.');
       }
       if (!amountMatches(order.totalKobo, input.amountKobo)) {

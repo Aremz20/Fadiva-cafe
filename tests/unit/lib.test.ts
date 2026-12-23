@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mergeRefreshed } from '@/components/cart/use-cart-refresh';
 import { clampQty, makeLineKey, withKey, type CartLine } from '@/lib/cart-store';
 import { checkoutSchema } from '@/lib/checkout-schema';
@@ -11,6 +11,7 @@ import { canTransition, nextStatuses, ORDER_STATUSES } from '@/lib/order-status'
 import { toInternationalDigits } from '@/lib/phone';
 import { isPlaceholder } from '@/lib/placeholder';
 import { maskPrivate, sentryOptions } from '@/lib/sentry';
+import { runtimeDatabaseUrl } from '@/lib/database-url';
 import { whatsappLink, whatsappOrderMessage } from '@/lib/whatsapp';
 import { ImageError, processProductImage, sniffImage } from '@/server/images';
 import { clientIpFrom } from '@/server/rate-limit';
@@ -43,6 +44,11 @@ describe('WhatsApp message', () => {
     expect(text).toContain('2 × Yam & Sauce (Fish): ₦13,000');
     expect(text).toContain('Estimated total: ₦13,700');
     expect(text).toMatch(/confirm what's available and the final amount/);
+  });
+  it('says delivery is still to be added when the fee is not known', () => {
+    const text = whatsappOrderMessage({ ...order, deliveryFeePending: true });
+    expect(text).toContain('Estimated total: ₦13,700, plus delivery');
+    expect(text).toContain('the delivery fee and the final amount');
   });
   it('leaves out customer details even when handed the whole order', () => {
     const everything = { ...order, customerName: 'Ada Obi', guestEmail: 'ada@example.com', guestPhone: '08031234567', deliveryLine1: '5 Example Road', accessToken: 'SECRET' };
@@ -193,4 +199,27 @@ describe('photos', () => {
     expect(objectKey('../../etc', '../../passwd.webp')).toMatch(/^\.?-?.*etc\/[0-9a-f-]{36}-passwd\.webp$/);
     expect(objectKey('products/cafe', 'My Photo (1).webp')).not.toMatch(/\.\.|\s|\(/);
   });
+});
+
+describe('search engines', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const rulesFor = async (url: string, vercelEnv = 'production') => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', url);
+    vi.stubEnv('VERCEL_ENV', vercelEnv);
+    return (await import('@/app/robots')).default().rules;
+  };
+
+  it('may index the shop on its own domain, and nothing else', async () => {
+    expect(await rulesFor('https://shop.example')).toMatchObject({ allow: '/' });
+    expect(await rulesFor('https://fadiva-cafe.vercel.app')).toEqual({ userAgent: '*', disallow: '/' });
+    expect(await rulesFor('https://shop.example', 'preview')).toEqual({ userAgent: '*', disallow: '/' });
+  });
+});
+
+it('connects through the pooled database address when there is one', () => {
+  const direct = 'postgres://u:p@db.example:5432/postgres?sslmode=require';
+  expect(runtimeDatabaseUrl({ DATABASE_URL: direct })).toBe(direct);
+  const url = new URL(runtimeDatabaseUrl({ DATABASE_URL: direct, DATABASE_URL_POOLED: direct.replace('db.', 'pooled.db.') })!);
+  expect(url.hostname).toBe('pooled.db.example');
+  expect(Object.fromEntries(url.searchParams)).toEqual({ sslmode: 'require', pgbouncer: 'true', connection_limit: '5' });
 });

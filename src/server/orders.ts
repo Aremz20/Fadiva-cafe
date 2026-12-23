@@ -75,6 +75,13 @@ export async function createPendingOrder(input: CheckoutInput): Promise<CreateOr
   const fulfillment: Partial<Prisma.OrderCreateInput> = {};
   if (input.fulfillmentType === 'DELIVERY') {
     if (!settings.deliveryEnabled) throw new CheckoutError('Delivery is currently unavailable.', 'fulfillmentType');
+    if (settings.deliveryFeeByLocation && channel === 'ONLINE') {
+      throw new CheckoutError(
+        'Delivery is priced for your address, so please send this order on WhatsApp, or choose pickup to pay now.',
+        'items',
+        'price_changed',
+      );
+    }
     const d = input.delivery!;
     Object.assign(fulfillment, {
       deliveryLine1: d.line1,
@@ -103,7 +110,7 @@ export async function createPendingOrder(input: CheckoutInput): Promise<CreateOr
     lines: priced.map(toOrderLine),
     fulfillment: input.fulfillmentType === 'DELIVERY' ? 'delivery' : 'pickup',
     packagingFeeKobo: settings.packagingFeeKobo,
-    deliveryFeeKobo: settings.deliveryFeeFlatKobo,
+    deliveryFeeKobo: settings.deliveryFeeByLocation ? 0 : settings.deliveryFeeFlatKobo,
   });
   if (input.expectedTotalKobo != null && input.expectedTotalKobo !== breakdown.totalKobo) {
     throw new CheckoutError(

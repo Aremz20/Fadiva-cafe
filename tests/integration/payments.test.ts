@@ -273,6 +273,14 @@ describe('bank transfers recorded by an administrator', () => {
     expect((await orderRow(b.order.id)).paidAt).toBeNull();
   });
 
+  it('can still be recorded after the order expired overnight', async () => {
+    await prisma.settings.updateMany({ data: { manualPaymentsEnabled: true } });
+    const { admin, order, totalKobo } = await confirmed();
+    await prisma.order.update({ where: { id: order.id }, data: { status: 'EXPIRED' } });
+    await recordManualPayment({ orderId: order.id, amountKobo: totalKobo, bankReference: 'TRF-LATE' }, admin.id);
+    expect((await orderRow(order.id)).status).toBe('RECEIVED');
+  });
+
   it('do not work for online orders or before an attendant has confirmed', async () => {
     await prisma.settings.updateMany({ data: { manualPaymentsEnabled: true } });
     const admin = await user('ADMIN');

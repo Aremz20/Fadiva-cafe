@@ -555,6 +555,8 @@ model Settings {
 
   packagingFeeKobo    Int     @default(20000) // ₦200
   deliveryFeeFlatKobo Int     @default(150000) // ₦1,500
+  /// An attendant prices each delivery on WhatsApp. Off = everyone pays deliveryFeeFlatKobo.
+  deliveryFeeByLocation Boolean @default(true)
   deliveryEnabled     Boolean @default(true)
   pickupEnabled       Boolean @default(true)
 
@@ -571,6 +573,10 @@ model Settings {
   whatsappCheckoutEnabled Boolean @default(true)
   /// Lets admins record a checked bank transfer on WhatsApp orders. Owner opt-in.
   manualPaymentsEnabled   Boolean @default(false)
+  /// Shown on the private payment page of a confirmed WhatsApp order while transfers are on.
+  bankName                String  @default("")
+  bankAccountName         String  @default("")
+  bankAccountNumber       String  @default("")
 
   pricesSubjectToChangeNote String @default("Prices are subject to change. A flat packaging fee applies to food orders.")
 

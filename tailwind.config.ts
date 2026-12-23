@@ -51,8 +51,8 @@ const config: Config = {
       },
       fontFamily: {
         // Wired up in src/app/layout.tsx via next/font.
-        display: ['var(--font-display)', 'Cormorant Garamond', 'Georgia', 'serif'],
-        sans: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display-dots)', 'var(--font-display-ext)', 'var(--font-display-latin)', 'Georgia', 'serif'],
+        sans: ['var(--font-sans-dots)', 'var(--font-sans-ext)', 'var(--font-sans-latin)', 'system-ui', 'sans-serif'],
       },
       letterSpacing: {
         display: '0.18em',

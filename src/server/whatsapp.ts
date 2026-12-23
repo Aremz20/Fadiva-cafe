@@ -1,5 +1,6 @@
 import 'server-only';
 import { env } from '@/env';
+import { deliveryFeePending } from '@/lib/delivery-fee';
 import { whatsappLink, whatsappOrderMessage } from '@/lib/whatsapp';
 import type { EffectiveSettings } from '@/server/settings';
 
@@ -11,6 +12,8 @@ export function whatsappAvailable(settings: Pick<EffectiveSettings, 'whatsappChe
 export function whatsappLinkForOrder(order: {
   orderNumber: string;
   fulfillmentType: 'DELIVERY' | 'PICKUP';
+  status: string;
+  deliveryFeeKobo: number;
   totalKobo: number;
   items: { quantity: number; nameSnapshot: string; lineTotalKobo: number; selectedOptions: unknown }[];
 }): string | null {
@@ -21,6 +24,7 @@ export function whatsappLinkForOrder(order: {
       orderNumber: order.orderNumber,
       fulfillmentType: order.fulfillmentType,
       totalKobo: order.totalKobo,
+      deliveryFeePending: deliveryFeePending(order),
       items: order.items.map((i) => ({
         quantity: i.quantity,
         name: i.nameSnapshot,

@@ -31,9 +31,10 @@ export default async function PrivacyPage() {
         <li>Your delivery address, or your chosen pickup time and place.</li>
         <li>What you ordered, any note you add, and how you paid.</li>
         <li>
-          A payment reference from OPay or Moniepoint. You enter card and bank details on their pages. We never see or
+          A payment reference from Moniepoint. You enter card and bank details on its page. We never see or
           store them.
         </li>
+        <li>If you pay by bank transfer, the reference and amount of that transfer.</li>
         <li>
           Your internet address, in scrambled form and only for a short time, to stop people abusing sign-in, order
           lookup and checkout.
@@ -48,7 +49,7 @@ export default async function PrivacyPage() {
 
       <h2>Who else sees it</h2>
       <ul>
-        <li>OPay and Moniepoint (Monnify), when you pay with them.</li>
+        <li>Moniepoint (Monnify), when you pay online.</li>
         <li>The person delivering your order, who needs your name, phone and address.</li>
         <li>The companies that host this site and its database, and those that send our emails and text messages.</li>
         <li>
@@ -73,7 +74,8 @@ export default async function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <p>
-        <OwnerToConfirm>how long order records are kept for accounting and tax</OwnerToConfirm>
+        We keep order records for 1 year. Where tax or company law requires longer (usually six years for sales and
+        payment records), we keep those records for as long as it requires.
       </p>
 
       <h2>Your rights</h2>

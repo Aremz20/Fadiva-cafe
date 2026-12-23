@@ -16,6 +16,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
+    "seed:demo-catalog": "tsx scripts/seed-demo-catalog.ts",
+    "demo:logins": "tsx scripts/create-demo-logins.ts",
     "smoke:payment": "node --conditions=react-server --import tsx scripts/smoke-payment.ts",
     "format": "prettier --write .",
     "seed:demo-orders": "node --conditions=react-server --import tsx scripts/seed-demo-orders.ts",
@@ -68,7 +70,7 @@
     "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "allowScripts": {
     "prisma@6.19.3": true,

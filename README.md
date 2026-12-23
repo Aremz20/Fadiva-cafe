@@ -6,11 +6,11 @@ Next.js 15 · React 19 · TypeScript · Tailwind · PostgreSQL · Prisma 6 · Au
 
 > **Taking over?** Read [docs/HANDOVER.md](docs/HANDOVER.md). **Launching?** Read [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md), then [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-**Status:** complete and tested with simulated payments. Not deployed. OPay and Monnify still have to be proven against their real sandboxes before any live payment.
+**Status:** complete and tested with simulated payments. A test copy is deployed; not live. Monnify transfers are proven on its real sandbox. OPay is not used at launch.
 
 ## Run it on your computer
 
-You need Node.js 20 or newer and PostgreSQL 14 or newer.
+You need Node.js 22 and PostgreSQL 14 or newer.
 
 ```bash
 docker run --name fadiva-pg -e POSTGRES_USER=fadiva -e POSTGRES_PASSWORD=fadiva \

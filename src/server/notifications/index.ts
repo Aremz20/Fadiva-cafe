@@ -2,6 +2,7 @@ import 'server-only';
 import type { NotificationStatus } from '@prisma/client';
 import { env } from '@/env';
 import { formatBusiness } from '@/lib/business-time';
+import { deliveryFeePending } from '@/lib/delivery-fee';
 import { formatNaira } from '@/lib/money';
 import { ORDER_STATUS_LABEL, type OrderStatusName } from '@/lib/order-status';
 import { realOrNull } from '@/lib/placeholder';
@@ -86,6 +87,7 @@ function orderRows(order: LoadedOrder): [string, string][] {
     ...order.items.map((i): [string, string] => [`${i.quantity} × ${i.nameSnapshot}`, formatNaira(i.lineTotalKobo)]),
     ...(order.packagingFeeKobo > 0 ? [['Packaging', formatNaira(order.packagingFeeKobo)] as [string, string]] : []),
     ...(order.deliveryFeeKobo > 0 ? [['Delivery', formatNaira(order.deliveryFeeKobo)] as [string, string]] : []),
+    ...(deliveryFeePending(order) ? [['Delivery', 'To be confirmed'] as [string, string]] : []),
     ...(order.discountKobo > 0 ? [['Discount', `-${formatNaira(order.discountKobo)}`] as [string, string]] : []),
     ['Total', formatNaira(order.totalKobo)],
   ];

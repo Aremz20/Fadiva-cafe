@@ -27,6 +27,16 @@ Checkout talks only to the `PaymentProvider` interface (`types.ts`): `initiate`,
 - Amounts are in **naira**, converted only inside this file. Its status answer gives amounts as text.
 - Webhook: `monnify-signature`, HMAC-SHA512 of the raw body. Sandbox sends none, so sandbox alone accepts an unsigned one, as a prompt to check.
 - Register the webhook by hand in the Monnify dashboard.
+- It appends `?paymentReference=…` to our return address even though that already has a query. `returnReference()` allows for it.
+
+### Checked on Monnify's sandbox, 23 December 2026 (test site)
+
+- [x] Sign-in with the keys, and checkout for the exact order total
+- [x] Bank transfer: order confirmed on return, and by webhook alone with the browser closed
+- [x] Backing out returns to the order, and paying again works
+- [x] A ₦500 transfer for a ₦1,400 order: Monnify kept it pending with ₦0 received, and the order stayed unpaid
+
+Not yet: card, USSD, expiry, refunds, and anything on OPay.
 
 ### To check with real sandbox keys
 

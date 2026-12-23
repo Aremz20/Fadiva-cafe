@@ -1,6 +1,8 @@
 # Deployment
 
-Target: **Vercel** (app), **Prisma Postgres** (database), **Cloudflare R2** (photos), **Resend** (email), **Termii** (text messages, optional), **Sentry** (error reports, optional), **Namecheap** (domain). Nothing has been created yet; each account is the owner's to open.
+Target: **Vercel** (app), **Prisma Postgres** (database), **Cloudflare R2** (photos), **Resend** (email), **Termii** (text messages, optional), **Sentry** (error reports, optional), **Namecheap** (domain). Accounts are the owner's to open.
+
+**Test site, December 2026:** https://fadiva-cafe.vercel.app, project `fadiva-cafe` on the developer's free Vercel account, with a free Prisma Postgres database in Frankfurt. Its build command applies migrations first: `DIRECT_DATABASE_URL="$DATABASE_URL" npx prisma migrate deploy && npm run build`. Use separate steps in production, as below. When the project moves to the company's Vercel, the database does not move with it, so create a new one there and replace every secret.
 
 Deploy twice: first **staging** with sandbox payments, then **production**. Use a separate database for each.
 

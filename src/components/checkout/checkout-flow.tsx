@@ -32,6 +32,7 @@ interface PickupLocation {
 interface CheckoutSettings {
   packagingFeeKobo: number;
   deliveryFeeFlatKobo: number;
+  deliveryFeeByLocation: boolean;
   deliveryEnabled: boolean;
   pickupEnabled: boolean;
   deliveryEstimate: string;
@@ -91,7 +92,7 @@ export function CheckoutFlow({
       lines,
       fulfillment: fulfillment === 'DELIVERY' ? 'delivery' : 'pickup',
       packagingFeeKobo: settings.packagingFeeKobo,
-      deliveryFeeKobo: settings.deliveryFeeFlatKobo,
+      deliveryFeeKobo: settings.deliveryFeeByLocation ? 0 : settings.deliveryFeeFlatKobo,
     });
   }, [lines, fulfillment, settings]);
 
@@ -117,6 +118,9 @@ export function CheckoutFlow({
     );
   }
 
+  // An attendant prices the delivery, so there is no final amount to pay online yet.
+  const feePending = fulfillment === 'DELIVERY' && settings.deliveryFeeByLocation;
+  const canPayOnline = settings.onlineAvailable && !feePending;
   const activeLocation = pickupLocations.find((l) => l.id === pickupLocationId);
 
   function checkFulfillment(): Errors {
@@ -247,7 +251,13 @@ export function CheckoutFlow({
                   active={fulfillment === 'DELIVERY'}
                   disabled={!settings.deliveryEnabled}
                   title="Delivery"
-                  subtitle={settings.deliveryEnabled ? formatNaira(settings.deliveryFeeFlatKobo, { decimals: false }) : 'Not available'}
+                  subtitle={
+                    !settings.deliveryEnabled
+                      ? 'Not available'
+                      : settings.deliveryFeeByLocation
+                        ? 'Fee depends on your location'
+                        : formatNaira(settings.deliveryFeeFlatKobo, { decimals: false })
+                  }
                   onClick={() => setFulfillment('DELIVERY')}
                 />
                 <MethodTile
@@ -283,6 +293,11 @@ export function CheckoutFlow({
                     <Label htmlFor="landmark">Nearest landmark (optional)</Label>
                     <Input {...address('landmark')} />
                   </div>
+                  {feePending && (
+                    <p className="text-sm sm:col-span-2">
+                      The delivery fee depends on your location. We&apos;ll confirm it on WhatsApp before you pay.
+                    </p>
+                  )}
                   {settings.deliveryEstimate && (
                     <p className="text-sm text-muted sm:col-span-2">{settings.deliveryEstimate}</p>
                   )}
@@ -343,7 +358,7 @@ export function CheckoutFlow({
               noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                void submit(settings.onlineAvailable ? 'ONLINE' : 'WHATSAPP');
+                void submit(canPayOnline ? 'ONLINE' : 'WHATSAPP');
               }}
             >
               <h2 className="text-lg sm:text-xl">Your details</h2>
@@ -371,11 +386,11 @@ export function CheckoutFlow({
               </div>
 
               <div className="mt-6 rounded-card border border-border p-4 lg:hidden">
-                <SummaryRows breakdown={breakdown} delivery={fulfillment === 'DELIVERY'} />
+                <SummaryRows breakdown={breakdown} delivery={fulfillment === 'DELIVERY'} feePending={feePending} />
               </div>
 
               <div className="mt-6 space-y-3">
-                {settings.onlineAvailable && (
+                {canPayOnline && (
                   <Button type="submit" size="lg" className="w-full" disabled={submitting !== null}>
                     {submitting === 'ONLINE' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                     {submitting === 'ONLINE' ? 'Saving your order…' : `Pay ${formatNaira(breakdown.totalKobo)} online`}
@@ -384,12 +399,12 @@ export function CheckoutFlow({
                 {settings.whatsappAvailable && (
                   <>
                     <Button
-                      type={settings.onlineAvailable ? 'button' : 'submit'}
+                      type={canPayOnline ? 'button' : 'submit'}
                       variant="outline"
                       size="lg"
                       className="w-full"
                       disabled={submitting !== null}
-                      onClick={settings.onlineAvailable ? () => void submit('WHATSAPP') : undefined}
+                      onClick={canPayOnline ? () => void submit('WHATSAPP') : undefined}
                     >
                       {submitting === 'WHATSAPP' ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -399,7 +414,9 @@ export function CheckoutFlow({
                       {submitting === 'WHATSAPP' ? 'Saving your order…' : 'Order on WhatsApp'}
                     </Button>
                     <p className="text-sm text-muted">
-                      On WhatsApp, an attendant confirms what&apos;s in stock and the final amount before you pay.
+                      {feePending
+                        ? "On WhatsApp, an attendant confirms what's in stock, your delivery fee and the final amount before you pay."
+                        : "On WhatsApp, an attendant confirms what's in stock and the final amount before you pay."}
                     </p>
                   </>
                 )}
@@ -428,7 +445,7 @@ export function CheckoutFlow({
         <Card className="p-4 sm:p-5">
           <h2 className="text-lg">Summary</h2>
           <div className="mt-4">
-            <SummaryRows breakdown={breakdown} delivery={fulfillment === 'DELIVERY'} />
+            <SummaryRows breakdown={breakdown} delivery={fulfillment === 'DELIVERY'} feePending={feePending} />
           </div>
           <p className="mt-3 text-xs text-muted">{settings.pricesNote}</p>
         </Card>
@@ -437,15 +454,29 @@ export function CheckoutFlow({
   );
 }
 
-function SummaryRows({ breakdown, delivery }: { breakdown: ReturnType<typeof calculateOrderTotal>; delivery: boolean }) {
+function SummaryRows({
+  breakdown,
+  delivery,
+  feePending,
+}: {
+  breakdown: ReturnType<typeof calculateOrderTotal>;
+  delivery: boolean;
+  feePending: boolean;
+}) {
   return (
     <dl className="space-y-2 text-sm">
       {SECTION_SLUGS.filter((s) => breakdown.sectionSubtotalsKobo[s] > 0).map((s) => (
         <Row key={s} label={SECTION_META[s].label} value={breakdown.sectionSubtotalsKobo[s]} muted />
       ))}
       {breakdown.containsFoodItems && <Row label="Packaging fee" value={breakdown.packagingFeeKobo} muted />}
-      {delivery && <Row label="Delivery fee" value={breakdown.deliveryFeeKobo} muted />}
-      <Row label="Total" value={breakdown.totalKobo} className="border-t border-border pt-2 text-base font-semibold" />
+      {delivery && !feePending && <Row label="Delivery fee" value={breakdown.deliveryFeeKobo} muted />}
+      {feePending && (
+        <div className="flex justify-between gap-4 text-muted">
+          <dt>Delivery fee</dt>
+          <dd>Confirmed on WhatsApp</dd>
+        </div>
+      )}
+      <Row label={feePending ? 'Total before delivery' : 'Total'} value={breakdown.totalKobo} className="border-t border-border pt-2 text-base font-semibold" />
     </dl>
   );
 }

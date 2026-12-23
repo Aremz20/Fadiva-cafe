@@ -94,8 +94,13 @@ export default async function SettingsPage() {
             <legend className="px-1 text-sm font-medium">Fees and delivery</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Text name="packagingFeeNaira" label="Packaging fee (₦), orders with food" value={String(s.packagingFeeKobo / 100)} type="number" />
-              <Text name="deliveryFeeNaira" label="Delivery fee (₦)" value={String(s.deliveryFeeFlatKobo / 100)} type="number" />
+              <Text name="deliveryFeeNaira" label="Delivery fee (₦)" value={String(s.deliveryFeeFlatKobo / 100)} type="number" hint="Only used when fees by location are off" />
               <Text name="deliveryEstimateText" label="Delivery time shown to customers" value={s.deliveryEstimateText} wide />
+              <div className="sm:col-span-2">
+                <Tick name="deliveryFeeByLocation" checked={s.deliveryFeeByLocation}>
+                  Set delivery by location: staff agree it with the customer on WhatsApp
+                </Tick>
+              </div>
               <Tick name="deliveryEnabled" checked={s.deliveryEnabled}>Offer delivery</Tick>
               <Tick name="pickupEnabled" checked={s.pickupEnabled}>Offer pickup</Tick>
             </div>
@@ -110,6 +115,15 @@ export default async function SettingsPage() {
             <p className="text-sm text-muted">
               When this is off, WhatsApp customers pay through their secure link and the provider confirms the money. When it is
               on, the check is a person looking at your bank account, so only turn it on if you trust that step.
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Text name="bankName" label="Bank" value={s.bankName} />
+              <Text name="bankAccountNumber" label="Account number" value={s.bankAccountNumber} hint="10 digits" />
+              <Text name="bankAccountName" label="Account name" value={s.bankAccountName} hint="Exactly as the bank shows it" wide />
+            </div>
+            <p className="mt-2 text-sm text-muted">
+              Customers see this account when they pay for a confirmed WhatsApp order, as long as the bank transfer box above
+              is ticked. Check the number carefully: money sent to a wrong account is hard to get back.
             </p>
           </fieldset>
 
