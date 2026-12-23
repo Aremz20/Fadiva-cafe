@@ -57,6 +57,8 @@ export interface VerifyPaymentResult {
   amountPaidKobo: number | null;
   currency: string | null;
   providerTransactionId: string | null;
+  /** Not paid, and the hosted page will not take another try, so open a new one. */
+  checkoutSpent?: boolean;
   raw: unknown;
 }
 
@@ -75,6 +77,8 @@ export interface WebhookParseResult {
   status: NormalizedPaymentStatus;
   amountPaidKobo: number | null;
   providerTransactionId: string | null;
+  /** A refund the provider could not complete. */
+  refundFailed?: boolean;
   raw: unknown;
 }
 

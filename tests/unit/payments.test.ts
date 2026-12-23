@@ -176,7 +176,19 @@ describe('Monnify', () => {
     const refund = { eventType: 'SUCCESSFUL_REFUND', eventData: { transactionReference: 'MNFY|1', refundReference: 'RF' } };
     const [a, b] = [await monnify.handleWebhook(webhook(success)), await monnify.handleWebhook(webhook(refund))];
     expect(a.eventId).not.toBe(b.eventId);
-    expect(b.status).toBe('REVERSED');
+    expect(b).toMatchObject({ status: 'REVERSED', reference: null, providerTransactionId: 'MNFY|1', refundFailed: false });
+    expect((await monnify.handleWebhook(webhook({ ...refund, eventType: 'FAILED_REFUND' }))).refundFailed).toBe(true);
+  });
+
+  it('knows a declined card uses up the payment page', async () => {
+    const ask = async (body: object) => {
+      fetchMock.mockResolvedValueOnce(envelope(body));
+      return (await monnify.verify({ reference: 'R1', providerTransactionId: 'MNFY|1' })).checkoutSpent;
+    };
+    fetchMock.mockResolvedValueOnce(login());
+    expect(await ask({ paymentStatus: 'PENDING', cardDetails: null })).toBe(false);
+    expect(await ask({ paymentStatus: 'PENDING', cardDetails: { last4: '0007' } })).toBe(true);
+    expect(await ask({ paymentStatus: 'PAID', amountPaid: '1.00', cardDetails: { last4: '1111' } })).toBe(false);
   });
 
   it('reads the status API, whose amounts are strings', async () => {

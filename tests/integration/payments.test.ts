@@ -4,6 +4,7 @@ import { expireOverdueOrders } from '@/server/maintenance';
 import { mockWebhook } from '@/server/payments/mock';
 import { getPaymentProvider } from '@/server/payments/registry';
 import { confirmPaymentByReference, ingestWebhook, initiatePaymentForOrder, recordManualPayment, reconcilePendingPayments } from '@/server/payments/service';
+import type { WebhookParseResult } from '@/server/payments/types';
 import { confirmWhatsappOrder } from '@/server/orders';
 import { decide, line, orderRow, paidOrder, placeOnline, placeWhatsapp, prisma, product, settled, startPayment, stockOf, user } from './fixtures';
 
@@ -68,6 +69,45 @@ describe('crediting a payment', () => {
     await prisma.paymentTransaction.updateMany({ data: { environment: 'LIVE' } });
     expect((await decide(reference, 'success')).body.outcome).toBe('not_found');
     expect((await orderRow(order.id)).paidAt).toBeNull();
+  });
+});
+
+describe('a declined card', () => {
+  it('gets a fresh payment page, and is still credited if it was charged after all', async () => {
+    const order = await placeOnline([line(await product('CAFE'))]);
+    const first = await startPayment(order.id, 'MONNIFY');
+    const answer = { reference: first.reference, currency: 'NGN', providerTransactionId: 'MNFY|1', raw: {} };
+    const verify = vi.spyOn(getPaymentProvider('MONNIFY'), 'verify');
+
+    verify.mockResolvedValueOnce({ ...answer, status: 'PENDING', amountPaidKobo: 0 });
+    expect((await startPayment(order.id, 'MONNIFY')).reference).toBe(first.reference); // nothing tried yet: same page
+
+    verify.mockResolvedValueOnce({ ...answer, status: 'PENDING', amountPaidKobo: 0, checkoutSpent: true });
+    const second = await startPayment(order.id, 'MONNIFY');
+    expect(second.reference).not.toBe(first.reference);
+
+    verify.mockResolvedValueOnce({ ...answer, status: 'PAID', amountPaidKobo: order.totalKobo });
+    expect((await confirmPaymentByReference('MONNIFY', first.reference)).outcome).toBe('paid');
+  });
+});
+
+describe('refund notices', () => {
+  // Monnify sends only its own reference with these.
+  const notice = (over: Partial<WebhookParseResult>): WebhookParseResult => ({
+    providerTransactionId: null, signatureValid: true, eventId: `e-${Math.random()}`, reference: null, status: 'REVERSED', amountPaidKobo: null, raw: {}, ...over,
+  });
+
+  it('find their order by the provider reference and tell staff', async () => {
+    for (const [over, message] of [
+      [{}, /sent a refund notice/],
+      [{ status: 'FAILED', refundFailed: true }, /could not complete a refund/],
+    ] as const) {
+      const order = await paidOrder([line(await product('CAFE'))]);
+      const { providerTransactionId } = (await orderRow(order.id)).transactions[0]!;
+      vi.spyOn(getPaymentProvider('OPAY'), 'handleWebhook').mockResolvedValueOnce(notice({ providerTransactionId, ...over }));
+      expect((await ingestWebhook('OPAY', mockWebhook({ reference: 'unused', decision: 'x' }))).status).toBe(200);
+      expect((await orderRow(order.id)).attentionReason).toMatch(message);
+    }
   });
 });
 
