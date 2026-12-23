@@ -11,6 +11,7 @@ import { canTransition, nextStatuses, ORDER_STATUSES } from '@/lib/order-status'
 import { toInternationalDigits } from '@/lib/phone';
 import { isPlaceholder } from '@/lib/placeholder';
 import { maskPrivate, sentryOptions } from '@/lib/sentry';
+import { runtimeDatabaseUrl } from '@/lib/database-url';
 import { whatsappLink, whatsappOrderMessage } from '@/lib/whatsapp';
 import { ImageError, processProductImage, sniffImage } from '@/server/images';
 import { clientIpFrom } from '@/server/rate-limit';
@@ -213,4 +214,12 @@ describe('search engines', () => {
     expect(await rulesFor('https://fadiva-cafe.vercel.app')).toEqual({ userAgent: '*', disallow: '/' });
     expect(await rulesFor('https://shop.example', 'preview')).toEqual({ userAgent: '*', disallow: '/' });
   });
+});
+
+it('connects through the pooled database address when there is one', () => {
+  const direct = 'postgres://u:p@db.example:5432/postgres?sslmode=require';
+  expect(runtimeDatabaseUrl({ DATABASE_URL: direct })).toBe(direct);
+  const url = new URL(runtimeDatabaseUrl({ DATABASE_URL: direct, DATABASE_URL_POOLED: direct.replace('db.', 'pooled.db.') })!);
+  expect(url.hostname).toBe('pooled.db.example');
+  expect(Object.fromEntries(url.searchParams)).toEqual({ sslmode: 'require', pgbouncer: 'true', connection_limit: '5' });
 });

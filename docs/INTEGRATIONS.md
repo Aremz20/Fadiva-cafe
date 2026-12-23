@@ -27,6 +27,7 @@ Checkout talks only to the `PaymentProvider` interface (`types.ts`): `initiate`,
 - Amounts are in **naira**, converted only inside this file. Its status answer gives amounts as text.
 - Webhook: `monnify-signature`, HMAC-SHA512 of the raw body. Sandbox sends none, so sandbox alone accepts an unsigned one, as a prompt to check.
 - Register the webhook by hand in the Monnify dashboard.
+- It appends `?paymentReference=…` to our return address even though that already has a query. `returnReference()` allows for it.
 
 ### To check with real sandbox keys
 

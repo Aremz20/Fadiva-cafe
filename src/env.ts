@@ -22,6 +22,8 @@ const schema = z.object({
 
   DATABASE_URL: z.string().min(1),
   DIRECT_DATABASE_URL: z.string().min(1).optional(),
+  /** Used by the running site when present; see src/lib/database-url.ts. */
+  DATABASE_URL_POOLED: z.string().min(1).optional(),
 
   AUTH_SECRET: z.string().min(16),
 

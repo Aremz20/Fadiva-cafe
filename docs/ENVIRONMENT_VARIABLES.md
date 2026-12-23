@@ -9,7 +9,8 @@ Checked at start-up by [`src/env.ts`](../src/env.ts). Template: [`.env.example`]
 | Variable | Prod | Notes |
 |---|---|---|
 | `NEXT_PUBLIC_APP_URL` | P | Public address, `https://` in production. Used in payment returns, webhooks, emails and invite links. Fixed at build time, so redeploy after changing it |
-| `DATABASE_URL` | P | Pooled connection string |
+| `DATABASE_URL` | P | Connection string. Must be the pooled one unless `DATABASE_URL_POOLED` is set |
+| `DATABASE_URL_POOLED` | o | Set by Vercel's Prisma Postgres add-on, whose `DATABASE_URL` is the direct string. The running site prefers it; without it the add-on runs out of connections with a few visitors |
 | `DIRECT_DATABASE_URL` | P | Direct connection string, for migrations |
 | `AUTH_SECRET` | P | `openssl rand -base64 32`. Different for each environment. Changing it signs all staff out |
 | `CRON_SECRET` | P | `openssl rand -base64 32`. Without it the scheduled checks are off |
