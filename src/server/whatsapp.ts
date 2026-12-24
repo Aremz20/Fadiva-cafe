@@ -37,7 +37,8 @@ export function whatsappLinkForOrder(order: {
   );
 }
 
-/** General enquiries link for the contact page and footer. */
-export function whatsappContactLink(): string | null {
-  return env.WHATSAPP_ORDER_NUMBER ? `https://wa.me/${env.WHATSAPP_ORDER_NUMBER}` : null;
+/** General enquiries link, optionally with the first message already typed. */
+export function whatsappContactLink(message?: string): string | null {
+  if (!env.WHATSAPP_ORDER_NUMBER) return null;
+  return message ? whatsappLink(env.WHATSAPP_ORDER_NUMBER, message) : `https://wa.me/${env.WHATSAPP_ORDER_NUMBER}`;
 }

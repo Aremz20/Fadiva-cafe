@@ -131,14 +131,14 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
                 <label
                   key={v.id}
                   className={`flex min-h-11 cursor-pointer items-center justify-between rounded-card border px-3 py-2.5 text-sm focus-within:ring-2 focus-within:ring-accent ${
-                    checked ? 'border-accent bg-accent/10' : 'border-border hover:border-accent/50'
+                    checked ? 'border-accent bg-brand/20' : 'border-border hover:border-accent/50'
                   } ${!v.isAvailable ? 'pointer-events-none opacity-40' : ''}`}
                 >
                   <span className="flex items-center gap-2">
                     <input
                       type={opt.maxSelect <= 1 && opt.required ? 'radio' : 'checkbox'}
                       name={opt.id}
-                      className="accent-accent"
+                      className="accent-foreground"
                       checked={checked}
                       disabled={!v.isAvailable}
                       onChange={() => toggle(opt, v.id)}
@@ -170,7 +170,7 @@ export function ProductDetailForm({ product }: { product: DetailProduct }) {
           </Button>
           <Link
             href="/cart"
-            className="inline-flex h-11 items-center gap-2 rounded-card bg-accent px-5 text-sm font-medium text-accent-fg hover:bg-gold-300"
+            className="inline-flex h-11 items-center gap-2 rounded-card bg-brand px-5 text-sm font-semibold text-brand-fg hover:bg-brand/80"
           >
             <ShoppingBag className="h-4 w-4" /> Go to cart
           </Link>

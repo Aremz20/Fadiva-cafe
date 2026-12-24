@@ -29,7 +29,7 @@ Context from the owner's brief: most Nigerian traffic is **mobile**; Naira is th
 
 ## Product vision / intended final experience
 
-1. Customer lands on a warm, branded home page (dark charcoal + gold, serif display type, a subtly animated café backdrop) with three clear entry points.
+1. Customer lands on a branded home page (white, black and yellow, after the flyers) with three clear entry points.
 2. Browses a section (category chips, search), opens an item, picks options, adds to the single cart (cart shows per-section subtotals).
 3. Checkout in 3 steps — **Review → Delivery/Pickup → Details** — sees packaging/delivery fees and total live, then pays on the OPay or Moniepoint hosted page.
 4. Returns to a confirmation page; gets an email/SMS with a tracking link (**intended** — notifications are not implemented yet).

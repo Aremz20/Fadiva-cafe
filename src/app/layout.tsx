@@ -6,17 +6,17 @@ import './globals.css';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'),
   title: {
-    default: 'Fadiva — Supermarket, Café & Restaurant',
+    default: 'Fadiva | Supermarket, café, bakery and restaurant in Jahi, Abuja',
     template: '%s · Fadiva',
   },
   description:
-    'Fadiva brings a supermarket, café and restaurant under one roof. Shop groceries, order fresh café items and full meals for delivery or pickup.',
+    'Shop groceries, order meals and fresh bread, or stay and read at our library café in Jahi, Abuja. Delivery and free pickup.',
   openGraph: { siteName: 'Fadiva', type: 'website', locale: 'en_NG' },
   icons: { icon: '/icon.svg', apple: '/icon.svg' },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#161513',
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
 };

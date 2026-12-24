@@ -30,7 +30,7 @@ export function AdminShell({
   }, [open]);
 
   return (
-    <div className="theme-admin min-h-dvh bg-surface-2 text-foreground">
+    <div className="min-h-dvh bg-surface-2 text-foreground">
       <div className="flex">
         <aside
           className={cn(
@@ -40,9 +40,9 @@ export function AdminShell({
           )}
         >
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-border pl-5 pr-2">
-            <Link href="/admin" className="flex items-center gap-2 text-accent" onClick={() => setOpen(false)}>
+            <Link href="/admin" className="flex items-center gap-2" onClick={() => setOpen(false)}>
               <LogoMark className="h-6 w-6" />
-              <span className="font-display text-lg font-semibold uppercase tracking-display text-foreground">Fadiva</span>
+              <span className="font-display text-lg font-black text-foreground">Fadiva</span>
             </Link>
             <button
               type="button"
@@ -63,7 +63,7 @@ export function AdminShell({
                 className={cn(
                   'flex min-h-11 items-center rounded-md px-3 text-sm font-medium lg:min-h-10',
                   isActive(item.href)
-                    ? 'bg-accent/10 text-foreground shadow-[inset_3px_0_0_rgb(var(--accent))]'
+                    ? 'bg-brand/25 text-foreground shadow-[inset_3px_0_0_rgb(var(--brand))]'
                     : 'text-foreground/75 hover:bg-surface-3 hover:text-foreground',
                 )}
               >

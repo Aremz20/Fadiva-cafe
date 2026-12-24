@@ -4,13 +4,13 @@ Instructions for any Claude (or other AI/human developer) working in this reposi
 
 ## What Fadiva is
 
-A Nigerian business that runs **a supermarket, a café and a restaurant under one brand**. This repo is its **online ordering website + admin dashboard**:
+A Nigerian business that runs **Fadiva Supermarket and Fadiva's Delight (a library café, bakery and restaurant)**. This repo is its **online ordering website + admin dashboard**:
 
-- Customers browse three sections, fill **one mixed cart**, check out **as a guest (email only — no accounts)** for **delivery or pickup**, and pay with **OPay** or **Moniepoint (Monnify)**, or send the order on **WhatsApp**, where an attendant confirms it before they pay.
+- Customers browse four sections (supermarket, café, bakery, restaurant), fill **one mixed cart**, check out **as a guest (email only — no accounts)** for **delivery or pickup**, and pay with **OPay** or **Moniepoint (Monnify)**, or send the order on **WhatsApp**, where an attendant confirms it before they pay.
 - Staff/admins use a role-gated `/admin` to manage orders, catalog, stock, payments reconciliation, reports, staff and settings.
-- Currency is **Naira (₦)**. Brand: dark charcoal + gold (`#c9973a`), serif display headings + clean sans body. Logo: gold shopping-cart-plus-fork.
+- Currency is **Naira (₦)**. Brand: white, black and yellow (`#fdd001`), after their flyers; Nunito Sans headings, Inter body. The logo in the code is a stand-in until they send the official files.
 
-Stage: **hardened and tested on a local stack with simulated payments; a TEST deployment runs at fadiva-cafe.vercel.app; NOT live.** Monnify transfers have been proven on its real sandbox; card, USSD, refunds and all of OPay have not. OPay is not used at launch (no keys set). See `docs/PRODUCTION_READINESS.md` and `docs/KNOWN_ISSUES.md`.
+Stage: **hardened and tested on a local stack with simulated payments; a TEST deployment runs at fadiva-cafe.vercel.app; NOT live.** Monnify transfers and cards have been proven on its real sandbox; USSD, a finished refund and all of OPay have not. OPay is not used at launch (no keys set). See `docs/PRODUCTION_READINESS.md` and `docs/KNOWN_ISSUES.md`.
 
 ## Stack
 
@@ -65,7 +65,7 @@ tests/unit, tests/integration (vitest)   e2e/ (playwright)   scripts/  smoke, de
 - Next 15: `params`/`searchParams` are **Promises** (`await` them). DB-backed pages export `dynamic = 'force-dynamic'`. Mutations are **Server Actions** (`'use server'`, in an `actions.ts` next to the page) validated with **Zod**; authorise with `requireStaff()/requireAdmin()/canManageSection()` from `src/lib/auth-helpers.ts` *inside every action, page and route handler*. A check in `layout.tsx` or middleware is not enough: Next.js can serve a page without its layout, which once exposed every order.
 - Forms use `useFormAction` / `ActionForm`, which keep what was typed after an error. Dates and "today" go through `src/lib/business-time.ts` (Africa/Lagos).
 - Server-only modules start with `import 'server-only'`. Import alias `@/` → `src/`.
-- Styling: Tailwind with semantic tokens (`bg-surface`, `text-foreground`, `text-accent`, …) backed by CSS vars in `globals.css`. Storefront is dark (`:root`); admin is light via the `.theme-admin` wrapper. `h1/h2` are uppercase serif letterspaced; `h3/h4` serif normal-case. Use `cn()` for class merging; buttons via `Button`/`buttonClass`.
+- Styling: Tailwind with semantic tokens (`bg-surface`, `text-foreground`, `bg-brand`, …) backed by CSS vars in `globals.css`. Everything is light; `.theme-ink` makes a black block. `brand` (yellow) is for backgrounds only, never text on white. Use `cn()` for class merging; buttons via `Button`/`buttonClass`.
 - Product images: use `ProductImage` (real `imageUrl` photo, else keyword-matched SVG illustration in `components/brand/product-art.tsx`).
 - Comments explain *why*. Keep functions small and typed; no `any` without a reason.
 - Commit style: short imperative subject + body; this repo's history is one commit per build step.

@@ -35,7 +35,7 @@ export function ProductCard({ section, product }: { section: SectionSlug; produc
             className="rounded-none"
           />
           {soldOut && (
-            <span className="absolute inset-0 flex items-center justify-center bg-charcoal-950/60 text-sm font-semibold uppercase tracking-wide text-foreground">
+            <span className="absolute inset-0 flex items-center justify-center bg-surface/75 font-semibold text-foreground">
               Sold out
             </span>
           )}
@@ -43,7 +43,7 @@ export function ProductCard({ section, product }: { section: SectionSlug; produc
       </Link>
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <Link href={href}>
-          <h3 className="text-base font-medium leading-snug hover:text-accent">{product.name}</h3>
+          <h3 className="text-base leading-snug hover:underline">{product.name}</h3>
         </Link>
         {product.packSize && (
           <span className="mt-1 text-xs text-muted">{product.packSize}</span>
@@ -61,7 +61,7 @@ export function ProductCard({ section, product }: { section: SectionSlug; produc
           {product.hasOptions ? (
             <Link
               href={href}
-              className="inline-flex h-11 w-full items-center justify-center rounded-card border border-accent/60 text-sm font-medium text-accent hover:bg-accent/10"
+              className="inline-flex h-11 w-full items-center justify-center rounded-card border border-foreground/70 text-sm font-semibold text-foreground hover:bg-foreground hover:text-surface"
             >
               Choose options<span className="sr-only"> for {product.name}</span>
             </Link>

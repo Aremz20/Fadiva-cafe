@@ -111,7 +111,7 @@ export function CopyLink({ link, label = 'Copy link' }: { link: string; label?: 
 }
 
 const TONES = {
-  primary: 'bg-accent text-accent-fg hover:opacity-90',
+  primary: 'bg-brand text-brand-fg hover:opacity-90',
   outline: 'border border-border bg-surface hover:bg-surface-3',
   danger: 'border border-danger/50 text-danger hover:bg-danger/10',
 } as const;

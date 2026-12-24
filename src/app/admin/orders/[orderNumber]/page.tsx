@@ -107,7 +107,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 inline-flex min-h-10 items-center rounded-md bg-accent px-3 text-sm font-medium text-accent-fg hover:opacity-90"
+              className="mt-3 inline-flex min-h-10 items-center rounded-md bg-brand px-3 text-sm font-medium text-brand-fg hover:opacity-90"
             >
               Send it on WhatsApp
             </a>

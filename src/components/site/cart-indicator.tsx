@@ -20,7 +20,7 @@ export function CartIndicator() {
       <ShoppingBag className="h-5 w-5" />
       <span className="hidden sm:inline">Cart</span>
       {count > 0 && (
-        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold text-accent-fg">
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs font-semibold text-brand-fg">
           {count}
         </span>
       )}

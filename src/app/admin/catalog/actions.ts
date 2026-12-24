@@ -13,7 +13,7 @@ import { SECTION_META } from '@/lib/sections';
 import { sectionSlug } from '@/server/catalog';
 import { syncProductOptions } from '@/server/product-options';
 
-const SECTION_ENUM = ['SUPERMARKET', 'CAFE', 'RESTAURANT'] as const;
+const SECTION_ENUM = ['SUPERMARKET', 'CAFE', 'BAKERY', 'RESTAURANT'] as const;
 
 const optionValueSchema = z.object({
   id: z.string().max(64).optional(),

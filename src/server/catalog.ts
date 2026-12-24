@@ -5,8 +5,9 @@ import { type SectionSlug } from '@/lib/sections';
 const SLUG_TO_ENUM = {
   supermarket: 'SUPERMARKET',
   cafe: 'CAFE',
+  bakery: 'BAKERY',
   restaurant: 'RESTAURANT',
-} as const satisfies Record<SectionSlug, 'SUPERMARKET' | 'CAFE' | 'RESTAURANT'>;
+} as const satisfies Record<SectionSlug, 'SUPERMARKET' | 'CAFE' | 'BAKERY' | 'RESTAURANT'>;
 
 export type SectionEnum = (typeof SLUG_TO_ENUM)[SectionSlug];
 

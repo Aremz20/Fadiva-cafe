@@ -89,7 +89,7 @@ function Chip({
       className={cn(
         'min-h-10 shrink-0 rounded-full border px-4 text-sm transition-colors',
         active
-          ? 'border-accent bg-accent/15 text-accent'
+          ? 'border-foreground bg-foreground text-surface'
           : 'border-border text-foreground/70 hover:border-accent/50 hover:text-foreground',
       )}
     >

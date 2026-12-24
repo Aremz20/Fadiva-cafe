@@ -28,7 +28,7 @@ interface OptionDraft {
 
 export interface ProductFormProps {
   sectionSlug: SectionSlug;
-  sectionEnum: 'SUPERMARKET' | 'CAFE' | 'RESTAURANT';
+  sectionEnum: 'SUPERMARKET' | 'CAFE' | 'BAKERY' | 'RESTAURANT';
   categories: { id: string; name: string }[];
   /** False when no storage is set up, so the upload button isn't offered. */
   uploads: boolean;

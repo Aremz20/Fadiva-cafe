@@ -32,7 +32,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         title="Dashboard"
         description={
           isAdmin
-            ? 'Supermarket, café and restaurant. Times are Lagos time.'
+            ? 'Supermarket, café, bakery and restaurant. Times are Lagos time.'
             : `Your sections: ${user.sectionScopes.map((s) => SECTION_META[sectionSlug(s)].label).join(', ')}`
         }
       />

@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 
 export async function sectionProductCounts() {
   const grouped = await prisma.product.groupBy({ by: ['section'], _count: true });
-  const map: Record<Section, number> = { SUPERMARKET: 0, CAFE: 0, RESTAURANT: 0 };
+  const map: Record<Section, number> = { SUPERMARKET: 0, CAFE: 0, BAKERY: 0, RESTAURANT: 0 };
   for (const row of grouped) map[row.section] = row._count;
   return map;
 }

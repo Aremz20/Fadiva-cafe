@@ -41,7 +41,7 @@ export function canManageSection(user: Pick<SessionUser, 'role' | 'sectionScopes
 
 /** Sections this user may manage (ADMIN → all). */
 export function manageableSections(user: Pick<SessionUser, 'role' | 'sectionScopes'>): SectionEnum[] {
-  const all: SectionEnum[] = ['SUPERMARKET', 'CAFE', 'RESTAURANT'];
+  const all: SectionEnum[] = ['SUPERMARKET', 'CAFE', 'BAKERY', 'RESTAURANT'];
   return all.filter((s) => canManageSection(user, s));
 }
 

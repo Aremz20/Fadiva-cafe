@@ -37,7 +37,7 @@ export function SalesChart({ data }: { data: { label: string; naira: number; ord
               fontSize: 12,
             }}
           />
-          <Bar dataKey="naira" fill="rgb(var(--accent))" radius={[3, 3, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+          <Bar dataKey="naira" fill="rgb(var(--brand))" radius={[3, 3, 0, 0]} maxBarSize={40} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

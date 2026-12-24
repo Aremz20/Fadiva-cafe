@@ -3,46 +3,43 @@
 @tailwind utilities;
 
 /**
- * Theme tokens. Components consume the semantic colours (surface, foreground,
- * accent, …) defined in tailwind.config.ts, which resolve to these CSS vars.
+ * Theme tokens. Components use the semantic colours (surface, foreground,
+ * brand, …) defined in tailwind.config.ts, which resolve to these CSS vars.
  *
- *  :root        → public storefront (dark charcoal + gold)
- *  .theme-admin → admin dashboard (light neutral + gold, for legibility)
+ *  :root      → the shop and the dashboard: white, black type, brand yellow
+ *  .theme-ink → black blocks inside the shop (footer, supermarket)
  *
  * Values are space-separated RGB channels so Tailwind's `<alpha-value>` works.
  */
 :root {
-  --surface: 22 21 19;
-  --surface-2: 27 26 23;
-  --surface-3: 38 36 31;
-  --border: 58 54 46;
-  --foreground: 241 239 234;
-  --muted: 165 158 146;
-  --accent: 201 151 58;
-  --accent-fg: 20 18 15;
-  --success: 92 168 108;
-  --warning: 214 158 46;
-  --danger: 216 96 82;
-
-  color-scheme: dark;
-}
-
-.theme-admin {
   --surface: 255 255 255;
-  --surface-2: 249 248 246;
-  --surface-3: 241 239 235;
-  --border: 223 219 211;
-  --foreground: 33 31 27;
-  --muted: 108 102 92;
-  /* The brand gold (#c9973a) is too pale for text on white, so the dashboard uses
-     its darker shade. All of these reach 4.5:1 on white and on their own tints. */
-  --accent: 133 93 28;
+  --surface-2: 250 250 249;
+  --surface-3: 241 241 239;
+  --border: 221 221 217;
+  --foreground: 20 20 20;
+  --muted: 92 92 88;
+  --accent: 20 20 20;
   --accent-fg: 255 255 255;
+  --brand: 253 208 1; /* #fdd001, from the flyer */
+  --brand-fg: 20 20 20;
   --success: 24 104 48;
   --warning: 132 88 0;
   --danger: 170 44 32;
 
   color-scheme: light;
+}
+
+.theme-ink {
+  --surface: 20 20 20;
+  --surface-2: 30 30 30;
+  --surface-3: 46 46 46;
+  --border: 64 64 64;
+  --foreground: 255 255 255;
+  --muted: 190 190 186;
+  --accent: 253 208 1;
+  --accent-fg: 20 20 20;
+
+  color-scheme: dark;
 }
 
 @layer base {
@@ -55,23 +52,22 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Section/hero headings get the full small-caps letterspaced treatment. */
-  h1, h2 {
-    @apply font-display tracking-display uppercase;
-    font-weight: 600;
-    font-variant-numeric: lining-nums; /* "FDV-2026", not old-style figures that dip and rise */
-  }
-
-  /* Card/sub headings stay serif but readable — no caps, tighter tracking. */
-  h3, h4 {
+  h1, h2, h3, h4 {
     @apply font-display;
-    font-weight: 600;
-    font-variant-numeric: lining-nums;
-    letter-spacing: 0.01em;
+    text-wrap: balance;
+  }
+  h1, h2 {
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+  }
+  h3, h4 {
+    font-weight: 800;
+    letter-spacing: -0.005em;
   }
 
   ::selection {
-    @apply bg-accent/30;
+    @apply bg-brand/60;
   }
 
   /* Visible, on-brand focus ring for keyboard users across the whole app. */
@@ -117,66 +113,23 @@
     @apply space-y-4 leading-relaxed text-foreground/85;
   }
   .policy h2 {
-    @apply pt-4 text-lg text-foreground;
-    letter-spacing: 0.08em;
+    @apply pt-4 text-xl text-foreground;
   }
   .policy ul {
     @apply list-disc space-y-2 pl-5;
   }
+
+  /* Links in black type need more than their colour: a thick yellow underline. */
+  a.text-accent,
   .policy a {
-    @apply text-accent underline underline-offset-2 hover:no-underline;
+    @apply underline decoration-brand decoration-2 underline-offset-4 hover:decoration-4;
   }
 
-  /* Small-caps letterspaced eyebrow, echoing the printed Delight Menu. */
-  .eyebrow {
-    @apply font-display text-xs uppercase tracking-display text-accent;
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
-   Café hero backdrop — a real plate of food with a slow push-in, warm light and
-   drifting motes.
-   ───────────────────────────────────────────────────────────────────────────── */
-@layer utilities {
-  .cafe-backdrop {
-    background:
-      radial-gradient(70% 55% at 78% 8%, rgb(201 151 58 / 0.22), transparent 60%),
-      radial-gradient(60% 60% at 12% 100%, rgb(176 127 44 / 0.18), transparent 65%),
-      linear-gradient(180deg, #17140f 0%, #14120e 45%, #100f0d 100%);
-  }
-
-  .cafe-glow {
-    animation: cafe-glow 9s ease-in-out infinite;
-  }
-  .cafe-photo {
-    animation: cafe-push 24s ease-in-out infinite alternate;
-  }
-  .cafe-mote {
-    animation: cafe-drift linear infinite;
-  }
-}
-
-@keyframes cafe-glow {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50% { opacity: 0.9; transform: scale(1.06); }
-}
-
-@keyframes cafe-push {
-  from { transform: scale(1); }
-  to { transform: scale(1.08); }
-}
-
-@keyframes cafe-drift {
-  0% { opacity: 0; transform: translate3d(0, 0, 0); }
-  10% { opacity: 0.8; }
-  90% { opacity: 0.7; }
-  100% { opacity: 0; transform: translate3d(24px, -120px, 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cafe-glow,
-  .cafe-photo,
-  .cafe-mote {
-    animation: none !important;
+  /* The two slogans, set as on the flyer: heavy italic capitals in a pill. */
+  .slogan {
+    @apply inline-block rounded-full px-4 py-1.5 font-slogan text-sm uppercase leading-tight sm:px-5 sm:py-2 sm:text-base;
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: 0.01em;
   }
 }

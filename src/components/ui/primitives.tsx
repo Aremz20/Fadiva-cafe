@@ -21,7 +21,7 @@ export function Badge({
 }: React.HTMLAttributes<HTMLSpanElement> & { tone?: 'neutral' | 'gold' | 'success' | 'warning' | 'danger' }) {
   const tones = {
     neutral: 'bg-surface-3 text-muted',
-    gold: 'bg-accent/15 text-accent',
+    gold: 'bg-brand/40 text-foreground',
     success: 'bg-success/15 text-success',
     warning: 'bg-warning/15 text-warning',
     danger: 'bg-danger/15 text-danger',

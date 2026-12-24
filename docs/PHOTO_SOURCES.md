@@ -12,6 +12,7 @@ real item. Replace them with Fadiva's own photos before launch.
 | --- | --- | --- |
 | `home/supermarket.webp` | Unsplash | https://images.unsplash.com/photo-1542838132-92c53300491e |
 | `home/cafe.webp` | Pexels | https://www.pexels.com/photo/18617712/ |
+| `home/bakery.webp` | Unsplash | Same photo as `demo/banana-bread-slice.webp` |
 | `home/hero.webp` | Pexels | https://www.pexels.com/photo/40262801/ |
 | `home/restaurant.webp` | Unsplash | https://images.unsplash.com/photo-1665332195309-9d75071138f0 |
 | `demo/american-breakfast.webp` | Unsplash | https://unsplash.com/photos/egg-omelet-with-sausage-pancake-and-coffee-on-tray-PjDuMNThbeo |

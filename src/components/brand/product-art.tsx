@@ -13,7 +13,7 @@ import type { SectionSlug } from '@/lib/sections';
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Glyph library — single-colour line art on `currentColor` (the gold accent).
+// Glyph library — single-colour line art on `currentColor` (black on grey).
 // ─────────────────────────────────────────────────────────────────────────────
 
 type GlyphKey =
@@ -209,6 +209,7 @@ const KEYWORDS: [RegExp, GlyphKey][] = [
 const SECTION_FALLBACK: Record<SectionSlug, GlyphKey> = {
   supermarket: 'cart',
   cafe: 'cup',
+  bakery: 'bread',
   restaurant: 'plate',
 };
 
@@ -216,12 +217,6 @@ function glyphKeyFor(name: string, category: string | undefined, section: Sectio
   const haystack = `${name} ${category ?? ''}`.toLowerCase();
   for (const [re, key] of KEYWORDS) if (re.test(haystack)) return key;
   return SECTION_FALLBACK[section];
-}
-
-function hash(str: string): number {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h << 5) - h + str.charCodeAt(i);
-  return Math.abs(h);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -235,37 +230,18 @@ export interface ProductArtProps {
 
 export function ProductArt({ name, section, category, className }: ProductArtProps) {
   const key = glyphKeyFor(name, category, section);
-  const h = hash(name + section);
-  const rotate = (h % 16) - 8;
-  const bg = [
-    'from-charcoal-900 via-charcoal-900 to-charcoal-800',
-    'from-charcoal-950 via-charcoal-900 to-[#211a10]',
-    'from-[#1c1913] via-charcoal-900 to-charcoal-950',
-  ][h % 3];
-  const initial = name.trim().charAt(0).toUpperCase();
 
   return (
     <div
       className={cn(
-        'relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-card bg-gradient-to-br',
-        bg,
+        'relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-card bg-surface-3',
         className,
       )}
       aria-hidden="true"
     >
-      <span
-        className="pointer-events-none absolute -right-4 -top-5 select-none font-display text-[7.5rem] font-semibold uppercase leading-none text-accent/[0.07]"
-        style={{ transform: `rotate(${rotate}deg)` }}
-      >
-        {initial}
-      </span>
-      <div
-        className="pointer-events-none absolute inset-x-6 bottom-0 h-1/3 rounded-full bg-accent/10 blur-2xl"
-        aria-hidden
-      />
       <svg
         viewBox="0 0 120 120"
-        className="relative h-[58%] w-[58%] text-accent/80"
+        className="relative h-[52%] w-[52%] text-foreground/70"
         fill="none"
         stroke="currentColor"
         strokeWidth="3"

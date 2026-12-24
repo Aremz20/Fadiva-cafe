@@ -1,109 +1,126 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { CafeBackdrop } from '@/components/brand/cafe-backdrop';
 import { ProductImage } from '@/components/brand/product-art';
+import { SwooshPhotos } from '@/components/brand/swoosh-photos';
+import { BulkBread, Experience } from '@/components/site/delight';
 import { buttonClass } from '@/components/ui/button';
-import { Card, Price } from '@/components/ui/primitives';
-import { getFeaturedProducts, sectionSlug } from '@/server/catalog';
-import { SECTION_META, SECTION_SLUGS } from '@/lib/sections';
+import { Price } from '@/components/ui/primitives';
+import { cn } from '@/lib/cn';
+import { ARMS, DELIGHT_SECTIONS, SECTION_META } from '@/lib/sections';
+import { getCategories, getFeaturedProducts, sectionSlug } from '@/server/catalog';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const featured = await getFeaturedProducts(6).catch(() => []);
+  const [featured, aisles] = await Promise.all([
+    getFeaturedProducts(6).catch(() => []),
+    getCategories('supermarket').catch(() => []),
+  ]);
 
   return (
     <div>
-      {/* Hero — live café backdrop */}
-      <section className="relative overflow-hidden border-b border-border/60">
-        <CafeBackdrop />
-        <div className="container-page relative pb-12 pt-[16.5rem] sm:pb-16 sm:pt-[21rem] lg:py-36">
-          <div className="animate-fade-in lg:max-w-xl">
-            <p className="eyebrow">Supermarket · Café · Restaurant</p>
-            <h1 className="mt-4 text-3xl leading-tight sm:text-5xl lg:text-6xl">
-              One brand.<br />Three ways to be fed.
-            </h1>
-            <p className="mt-6 max-w-md text-base text-foreground/70">
-              Groceries, fresh juice and a full breakfast in a single cart, for delivery or pickup.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/supermarket" className={buttonClass({ size: 'lg' })}>
-                Start shopping <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link href="/restaurant" className={buttonClass({ variant: 'outline', size: 'lg' })}>
-                See the menu
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Section entry points */}
-      <section className="container-page py-12 sm:py-16">
-        <h2 className="text-2xl">Explore Fadiva</h2>
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
-          {SECTION_SLUGS.map((slug) => (
-            <Link key={slug} href={`/${slug}`} className="group">
-              <Card className="h-full overflow-hidden transition-colors group-hover:border-accent/60">
-                <div className="relative aspect-[16/10] overflow-hidden bg-surface-3 md:aspect-[4/3]">
-                  <Image
-                    src={SECTION_META[slug].photo}
-                    alt=""
-                    fill
-                    sizes="(min-width: 768px) 33vw, 100vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"
-                  />
-                </div>
-                <div className="p-5">
-                  <h3 className="text-xl">{SECTION_META[slug].label}</h3>
-                  <p className="mt-2 text-sm text-muted">{SECTION_META[slug].description}</p>
-                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent">
-                    Browse <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </span>
-                </div>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Brand story */}
-      <section className="border-y border-border/60 bg-surface-2">
-        <div className="container-page grid gap-6 py-12 sm:py-16 lg:grid-cols-[1fr_1.4fr] lg:items-center">
-          <h2 className="text-2xl">The Fadiva idea</h2>
-          <p className="text-base leading-relaxed text-muted">
-            A grocery run, a coffee stop and a proper meal usually mean three different places.
-            Here they share one roof and one checkout. You choose whether we bring it to you or
-            have it waiting.
+      <section>
+        <div className="container-page pb-8 pt-10 text-center sm:pt-16">
+          <h1 className="mx-auto max-w-5xl text-[2rem] min-[390px]:text-[2.15rem] sm:text-6xl lg:text-7xl">
+            <span className="block">Your daily needs. </span>
+            <span className="block">Your favourite cravings. </span>
+            <span className="block">One destination.</span>
+          </h1>
+          <p className="mx-auto mt-5 max-w-lg text-muted sm:text-lg">
+            Shop, eat, read or work at Jahi Plaza, Abuja. Or order here for delivery or free pickup.
           </p>
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link href="/supermarket" className={buttonClass({ size: 'lg' })}>Shop the supermarket</Link>
+            <Link href="/delight" className={buttonClass({ variant: 'outline', size: 'lg' })}>See food and drinks</Link>
+          </div>
         </div>
+        <SwooshPhotos />
       </section>
 
-      {/* Featured */}
-      {featured.length > 0 && (
-        <section className="container-page py-12 sm:py-16">
-          <h2 className="text-2xl">Picked for you</h2>
-          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {featured.map((p) => {
-              const slug = sectionSlug(p.section);
-              return (
-                <Link key={p.id} href={`/${slug}/${p.slug}`} className="group">
-                  <ProductImage
-                    name={p.name}
-                    section={slug}
-                    imageUrl={p.imageUrl}
-                    sizes="(min-width: 1024px) 16vw, (min-width: 640px) 33vw, 50vw"
-                  />
-                  <p className="mt-2 text-sm font-medium group-hover:text-accent">{p.name}</p>
-                  <Price kobo={p.priceKobo} className="text-sm text-muted" />
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <section className="container-page grid gap-5 pt-8 sm:pt-12 md:grid-cols-2">
+        <Arm
+          className="theme-ink bg-surface text-foreground"
+          pill="bg-brand text-brand-fg"
+          arm={ARMS.supermarket}
+          text="Groceries, drinks, fresh produce and household essentials."
+          href="/supermarket"
+          links={aisles.slice(0, 5).map((c) => ({ href: `/supermarket?category=${c.slug}`, label: c.name }))}
+        />
+        <Arm
+          className="bg-brand text-brand-fg"
+          pill="bg-foreground text-surface"
+          arm={ARMS.delight}
+          text="A library café, à la carte restaurant and small bakery."
+          href="/delight"
+          links={DELIGHT_SECTIONS.map((slug) => ({ href: `/${slug}`, label: SECTION_META[slug].label }))}
+        />
+      </section>
 
+      <div className="container-page">
+        <Experience className="mt-16 sm:mt-28" />
+
+        {featured.length > 0 && (
+          <section className="mt-16 sm:mt-28">
+            <h2 className="text-3xl">From the shelves and the kitchen</h2>
+            <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+              {featured.map((p) => {
+                const slug = sectionSlug(p.section);
+                return (
+                  <Link key={p.id} href={`/${slug}/${p.slug}`} className="group">
+                    <ProductImage
+                      name={p.name}
+                      section={slug}
+                      imageUrl={p.imageUrl}
+                      sizes="(min-width: 1024px) 16vw, (min-width: 640px) 33vw, 50vw"
+                    />
+                    <p className="mt-2 font-semibold leading-snug group-hover:underline">{p.name}</p>
+                    <Price kobo={p.priceKobo} className="text-sm text-muted" />
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <BulkBread className="mt-16 sm:mt-28" />
+      </div>
+    </div>
+  );
+}
+
+function Arm({
+  className,
+  pill,
+  arm,
+  text,
+  href,
+  links,
+}: {
+  className: string;
+  pill: string;
+  arm: { name: string; slogan: string };
+  text: string;
+  href: string;
+  links: { href: string; label: string }[];
+}) {
+  return (
+    <div className={cn('rounded-card p-6 sm:p-10', className)}>
+      <p className={cn('slogan', pill)}>{arm.slogan}</p>
+      <h2 className="mt-5 text-3xl sm:text-4xl">
+        <Link href={href} className="hover:underline">{arm.name}</Link>
+      </h2>
+      <p className="mt-3 max-w-sm">{text}</p>
+      <ul className="mt-5 flex flex-wrap gap-2">
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link
+              href={l.href}
+              className="inline-flex min-h-11 items-center rounded-full border border-current px-4 text-sm font-semibold hover:bg-foreground hover:text-surface"
+            >
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import localFont from 'next/font/local';
 
 /**
- * Elegant serif display (small-caps letterspaced, per the printed Delight Menu)
- * paired with a clean sans for body text.
+ * Nunito Sans for headings, close to the lettering on Fadiva's flyers, with its
+ * heavy italic for the two slogans. Inter for body text.
  *
  * The files are kept here rather than fetched from Google on every build: one
  * bad answer from Google used to be enough to stop a release. Both fonts are
@@ -13,11 +13,11 @@ import localFont from 'next/font/local';
  * them. Next requires literal values here, so the ranges are repeated.
  */
 const display = localFont({
-  src: './cormorant-latin.woff2',
-  weight: '300 700',
+  src: './nunito-sans-latin.woff2',
+  weight: '200 1000',
   variable: '--font-display-latin',
   display: 'swap',
-  adjustFontFallback: 'Times New Roman',
+  adjustFontFallback: 'Arial',
   declarations: [
     {
       prop: 'unicode-range',
@@ -27,8 +27,8 @@ const display = localFont({
   ],
 });
 const displayExt = localFont({
-  src: './cormorant-latin-ext.woff2',
-  weight: '300 700',
+  src: './nunito-sans-latin-ext.woff2',
+  weight: '200 1000',
   variable: '--font-display-ext',
   display: 'swap',
   preload: false,
@@ -42,8 +42,8 @@ const displayExt = localFont({
   ],
 });
 const displayDots = localFont({
-  src: './cormorant-dots.woff2',
-  weight: '300 700',
+  src: './nunito-sans-dots.woff2',
+  weight: '200 1000',
   variable: '--font-display-dots',
   display: 'swap',
   preload: false,
@@ -55,6 +55,16 @@ const displayDots = localFont({
         'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB',
     },
   ],
+});
+/** The slogans only. They are plain English, so the basic file is enough. */
+const slogan = localFont({
+  src: './nunito-sans-latin-italic.woff2',
+  weight: '200 1000',
+  style: 'italic',
+  variable: '--font-slogan',
+  display: 'swap',
+  preload: false,
+  adjustFontFallback: 'Arial',
 });
 const sans = localFont({
   src: './inter-latin.woff2',
@@ -103,4 +113,4 @@ const sansDots = localFont({
 });
 
 /** For <html>. tailwind.config.ts puts these two first, or ₦ and ẹ would fall back to Arial. */
-export const fontVariables = [display, displayExt, displayDots, sans, sansExt, sansDots].map((f) => f.variable).join(' ');
+export const fontVariables = [display, displayExt, displayDots, slogan, sans, sansExt, sansDots].map((f) => f.variable).join(' ');

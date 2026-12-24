@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { handles } from '@/lib/contact-list';
 import { checkbox, done, failed, text, type ActionState } from '@/lib/action-state';
 import { requireAdmin } from '@/lib/auth-helpers';
 import { nairaToKobo } from '@/lib/money';
@@ -21,7 +22,12 @@ const settingsSchema = z.object({
   tagline: z.string().max(120),
   legalName: z.string().max(200),
   supportEmail: z.string().pipe(z.email('Enter a valid support email')),
-  supportPhone: z.string().max(40),
+  supportPhone: z.string().max(120),
+  instagram: z
+    .string()
+    .max(120)
+    .transform((v) => handles(v).join(', '))
+    .refine((v) => handles(v).every((h) => /^[\w.]{1,30}$/.test(h)), 'Enter Instagram names only, such as fadivas.abj'),
   addressText: z.string().max(300),
   openingHoursText: z.string().max(300),
   packagingFeeKobo: naira('packaging fee', 1_000_000),
@@ -51,6 +57,7 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
     supportEmail: text(formData, 'supportEmail'),
     supportPhone: text(formData, 'supportPhone'),
     addressText: text(formData, 'addressText'),
+    instagram: text(formData, 'instagram'),
     openingHoursText: text(formData, 'openingHoursText'),
     packagingFeeKobo: formData.get('packagingFeeNaira') || undefined,
     deliveryFeeFlatKobo: formData.get('deliveryFeeNaira') || undefined,

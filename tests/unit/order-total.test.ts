@@ -35,6 +35,7 @@ describe('calculateOrderTotal', () => {
     expect(r.sectionSubtotalsKobo).toEqual({
       supermarket: 500000,
       cafe: 120000,
+      bakery: 0,
       restaurant: 1200000,
     });
   });

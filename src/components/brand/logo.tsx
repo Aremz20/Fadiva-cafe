@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn';
 
 /**
- * Fadiva mark — a gold shopping-cart fused with a fork, echoing the
+ * Fadiva mark — a shopping cart fused with a fork, echoing the
  * "Supermarket & Café" identity. Pure SVG, currentColor-driven.
  */
 export function LogoMark({ className }: { className?: string }) {
@@ -27,20 +27,17 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ className, withWordmark = true }: { className?: string; withWordmark?: boolean }) {
+/**
+ * Stand-in until Fadiva sends the official logo files: the cart mark beside the
+ * name, with the yellow F of the printed logo.
+ */
+export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-2.5 text-accent', className)}>
+    <span className={cn('inline-flex items-center gap-2 text-foreground', className)}>
       <LogoMark />
-      {withWordmark && (
-        <span className="flex flex-col leading-none">
-          <span className="font-display text-xl font-semibold uppercase tracking-display text-foreground">
-            Fadiva
-          </span>
-          <span className="mt-0.5 hidden whitespace-nowrap text-[0.6rem] uppercase tracking-[0.28em] text-muted sm:block">
-            Supermarket &amp; Café
-          </span>
-        </span>
-      )}
+      <span className="font-display text-[1.7rem] font-black leading-none tracking-tight">
+        <span className="text-brand">F</span>adiva
+      </span>
     </span>
   );
 }

@@ -490,7 +490,7 @@ function Stepper({ step }: { step: Step }) {
           <span
             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs ${
               i < current
-                ? 'border-accent bg-accent text-accent-fg'
+                ? 'border-brand bg-brand text-brand-fg'
                 : i === current
                   ? 'border-accent text-accent'
                   : 'border-border text-muted'
@@ -541,7 +541,7 @@ function MethodTile({
       disabled={disabled}
       aria-pressed={active}
       className={`rounded-card border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-        active ? 'border-accent bg-accent/10' : 'border-border hover:border-accent/50'
+        active ? 'border-foreground bg-brand/20' : 'border-border hover:border-accent/50'
       }`}
     >
       <span className="font-medium">{title}</span>

@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
 import { bankDetails } from '@/lib/bank-details';
 import { inBusinessTz } from '@/lib/business-time';
+import { handles } from '@/lib/contact-list';
 import { realOrNull } from '@/lib/placeholder';
-import { SECTION_META, SECTION_SLUGS } from '@/lib/sections';
+import { ARMS, SECTION_META, SECTION_SLUGS } from '@/lib/sections';
 import { configuredProviders } from '@/server/payments/registry';
 import { getDisplaySettings } from '@/server/settings';
 
@@ -26,18 +27,25 @@ export async function SiteFooter() {
   const providers = configuredProviders().map((p) => (p === 'OPAY' ? 'OPay' : 'Moniepoint'));
   const pay = providers.length > 0 ? `Pay securely with ${providers.join(' or ')}` : bankDetails(s) ? 'Pay by bank transfer' : null;
   return (
-    <footer className="mt-16 border-t border-border/70 bg-surface-2 sm:mt-24">
+    <footer className="mt-16 theme-ink bg-surface text-foreground sm:mt-24">
       <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="col-span-2 lg:col-span-1">
           <Logo />
           <p className="mt-4 max-w-xs text-sm text-muted">
-            A supermarket, café and restaurant under one roof. Order from all three in one cart, for delivery or pickup.
+            A supermarket, café, bakery and restaurant in one place, and one cart for all of it.
           </p>
           {details.map((d) => (
             <p key={d} className="mt-2 max-w-xs text-sm text-muted">{d}</p>
           ))}
+          {handles(s.instagram).map((h) => (
+            <p key={h} className="text-sm">
+              <a href={`https://www.instagram.com/${h}/`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-accent">
+                @{h} on Instagram
+              </a>
+            </p>
+          ))}
         </div>
-        <FooterList title="Shop" links={SECTION_SLUGS.map((slug) => ({ href: `/${slug}`, label: SECTION_META[slug].label }))} />
+        <FooterList title="Shop" links={[...SECTION_SLUGS.map((slug) => ({ href: `/${slug}`, label: SECTION_META[slug].label })), { href: '/delight', label: ARMS.delight.name }]} />
         <FooterList title="Help" links={HELP} />
         <FooterList title="About" links={LEGAL} />
       </div>
@@ -54,11 +62,11 @@ export async function SiteFooter() {
 function FooterList({ title, links }: { title: string; links: { href: string; label: string }[] }) {
   return (
     <div>
-      <h2 className="text-sm text-accent">{title}</h2>
+      <h2 className="text-base">{title}</h2>
       <ul className="mt-2 text-sm text-foreground/80">
         {links.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} className="inline-flex min-h-10 items-center hover:text-accent">{l.label}</Link>
+            <Link href={l.href} className="inline-flex min-h-10 items-center hover:underline">{l.label}</Link>
           </li>
         ))}
       </ul>

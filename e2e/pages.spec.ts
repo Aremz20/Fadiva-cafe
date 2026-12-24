@@ -6,7 +6,7 @@ test.afterAll(() => db.$disconnect());
 test.beforeEach(() => db.rateLimitBucket.deleteMany());
 
 const PUBLIC = [
-  '/', '/supermarket', '/cafe', '/restaurant', '/restaurant/yam-with-sauce', '/supermarket?q=nothing-like-this', '/cart', '/checkout',
+  '/', '/supermarket', '/delight', '/cafe', '/bakery', '/restaurant', '/restaurant/yam-with-sauce', '/supermarket?q=nothing-like-this', '/cart', '/checkout',
   '/track', '/contact', '/delivery', '/refunds', '/privacy', '/terms', '/login', '/join?token=nope', '/no-such-page',
 ];
 const STAFF_PAGES = [
@@ -44,7 +44,7 @@ test('dashboard pages: load cleanly, fit the screen, pass accessibility checks',
 });
 
 test('every page carries the security headers', async ({ request }) => {
-  for (const path of ['/', '/cafe', '/checkout', '/login']) {
+  for (const path of ['/', '/delight', '/checkout', '/login']) {
     const headers = (await request.get(path)).headers();
     expect(headers['content-security-policy'], path).toMatch(/script-src 'self' 'nonce-[^']+'/);
     expect(headers['x-frame-options']).toBe('DENY');

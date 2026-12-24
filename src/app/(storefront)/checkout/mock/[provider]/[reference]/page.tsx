@@ -32,7 +32,7 @@ export default async function MockCheckoutPage({
   return (
     <div className="container-page flex min-h-[70vh] items-center justify-center py-12">
       <div className="w-full max-w-md rounded-card border border-border bg-surface-2 p-6 shadow-card">
-        <p className="eyebrow">{kind === 'OPAY' ? 'OPay' : 'Moniepoint'} · simulated checkout</p>
+        <p className="text-sm text-muted">{kind === 'OPAY' ? 'OPay' : 'Moniepoint'} · simulated checkout</p>
         <h1 className="mt-2 text-2xl">{formatNaira(tx.amountKobo)}</h1>
         <p className="mt-1 text-sm text-muted">
           Order {tx.order.orderNumber} · <span className="break-all">ref {decoded}</span>

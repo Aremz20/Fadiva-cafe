@@ -11,6 +11,7 @@ import { canTransition, nextStatuses, ORDER_STATUSES } from '@/lib/order-status'
 import { toInternationalDigits } from '@/lib/phone';
 import { isPlaceholder } from '@/lib/placeholder';
 import { maskPrivate, sentryOptions } from '@/lib/sentry';
+import { handles, splitList } from '@/lib/contact-list';
 import { runtimeDatabaseUrl } from '@/lib/database-url';
 import { whatsappLink, whatsappOrderMessage } from '@/lib/whatsapp';
 import { ImageError, processProductImage, sniffImage } from '@/server/images';
@@ -222,4 +223,10 @@ it('connects through the pooled database address when there is one', () => {
   const url = new URL(runtimeDatabaseUrl({ DATABASE_URL: direct, DATABASE_URL_POOLED: direct.replace('db.', 'pooled.db.') })!);
   expect(url.hostname).toBe('pooled.db.example');
   expect(Object.fromEntries(url.searchParams)).toEqual({ sslmode: 'require', pgbouncer: 'true', connection_limit: '5' });
+});
+
+it('reads several phone numbers and Instagram names from one box', () => {
+  expect(splitList('09163545000, +234 902 259 6596,')).toEqual(['09163545000', '+234 902 259 6596']);
+  expect(handles('@fadivas.abj, https://www.instagram.com/fadiva.ltd/?hl=en')).toEqual(['fadivas.abj', 'fadiva.ltd']);
+  expect(handles('')).toEqual([]);
 });

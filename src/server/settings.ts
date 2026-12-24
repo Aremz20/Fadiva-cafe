@@ -12,6 +12,7 @@ export interface EffectiveSettings {
   supportEmail: string;
   supportPhone: string;
   addressText: string;
+  instagram: string;
   openingHoursText: string;
   legalName: string;
   packagingFeeKobo: number;
@@ -35,6 +36,7 @@ const DEFAULTS: EffectiveSettings = {
   supportEmail: 'hello@fadiva.example',
   supportPhone: '',
   addressText: '',
+  instagram: '',
   openingHoursText: '',
   legalName: '',
   packagingFeeKobo: 20000,

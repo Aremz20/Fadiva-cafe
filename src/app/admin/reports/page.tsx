@@ -44,7 +44,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <form className="flex flex-wrap items-end gap-3">
         <label className="text-sm text-muted">From<input type="date" name="from" defaultValue={from} className={`${fieldClass} mt-1 block`} /></label>
         <label className="text-sm text-muted">To<input type="date" name="to" defaultValue={to} className={`${fieldClass} mt-1 block`} /></label>
-        <button className="h-10 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg">Show</button>
+        <button className="h-10 rounded-md bg-brand px-4 text-sm font-medium text-brand-fg">Show</button>
       </form>
 
       <div className="grid gap-3 sm:grid-cols-3">

@@ -9,7 +9,7 @@ import { getStorage, uploadsAvailable } from '@/server/storage';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SECTIONS = ['SUPERMARKET', 'CAFE', 'RESTAURANT'] as const;
+const SECTIONS = ['SUPERMARKET', 'CAFE', 'BAKERY', 'RESTAURANT'] as const;
 const fail = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status });
 
 function sameOrigin(h: Headers): boolean {
