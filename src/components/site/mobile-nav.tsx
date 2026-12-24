@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SECTION_META, SECTION_SLUGS } from '@/lib/sections';
+import { ARMS, DELIGHT_SECTIONS, SECTION_META } from '@/lib/sections';
 
 const MORE = [
   { href: '/track', label: 'Track order' },
@@ -64,7 +64,7 @@ export function MobileNav() {
           "full screen" layer inside the 64px header. */}
       {open &&
         createPortal(
-          <div className="fixed inset-0 z-50 bg-charcoal-950/80" onClick={close}>
+          <div className="fixed inset-0 z-50 bg-black/60" onClick={close}>
             <div
               ref={panel}
               role="dialog"
@@ -74,7 +74,7 @@ export function MobileNav() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <span className="eyebrow">Menu</span>
+                <span className="font-display text-lg font-black">Menu</span>
                 <button
                   type="button"
                   onClick={close}
@@ -85,12 +85,15 @@ export function MobileNav() {
                 </button>
               </div>
               <nav className="mt-4 flex flex-col gap-1" aria-label="Main">
-                {SECTION_SLUGS.map((slug) => (
-                  <Link key={slug} href={`/${slug}`} onClick={close} className="rounded-card px-3 py-3 font-medium hover:bg-surface-3">
-                    {SECTION_META[slug].label}
-                    <span className="block text-sm font-normal text-muted">{SECTION_META[slug].tagline}</span>
-                  </Link>
-                ))}
+                <ArmLink href="/supermarket" name={ARMS.supermarket.name} note={ARMS.supermarket.slogan} onClick={close} />
+                <ArmLink href="/delight" name={ARMS.delight.name} note={ARMS.delight.slogan} onClick={close} />
+                <div className="ml-3 flex flex-col border-l-2 border-brand pl-2">
+                  {DELIGHT_SECTIONS.map((slug) => (
+                    <Link key={slug} href={`/${slug}`} onClick={close} className="flex min-h-11 items-center rounded-card px-3 hover:bg-surface-3">
+                      {SECTION_META[slug].label}
+                    </Link>
+                  ))}
+                </div>
                 <hr className="my-3 border-border" />
                 {MORE.map((l) => (
                   <Link key={l.href} href={l.href} onClick={close} className="rounded-card px-3 py-3 text-foreground/90 hover:bg-surface-3">
@@ -103,5 +106,14 @@ export function MobileNav() {
           document.body,
         )}
     </div>
+  );
+}
+
+function ArmLink({ href, name, note, onClick }: { href: string; name: string; note: string; onClick: () => void }) {
+  return (
+    <Link href={href} onClick={onClick} className="rounded-card px-3 py-2.5 font-semibold hover:bg-surface-3">
+      {name}
+      <span className="block text-sm font-normal text-muted">{note}</span>
+    </Link>
   );
 }

@@ -12,7 +12,7 @@ import { FOOD_SECTIONS, SECTION_SLUGS, type SectionSlug } from './sections';
  *  - Line total  = (unit price + per-unit option adjustments) × quantity
  *  - Subtotal    = Σ line totals
  *  - Packaging fee: flat, charged once, only if the order contains ≥1 food
- *    (café/restaurant) item. Supermarket-only orders pay no packaging fee.
+ *    (café/bakery/restaurant) item. Supermarket-only orders pay no packaging fee.
  *  - Delivery fee: flat, charged only when fulfillment === 'delivery'.
  *  - Discount: absolute amount off the subtotal, clamped to [0, subtotal].
  *  - Total = subtotal − discount + packaging fee + delivery fee (never < 0).

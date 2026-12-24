@@ -23,7 +23,7 @@ Last reviewed: 22 December 2026.
 |---|---|---|
 | WhatsApp Business number | The official number with country code, digits only (`234…`) | `WHATSAPP_ORDER_NUMBER` in Vercel. Blank hides the button |
 | Catalogue and prices | Name, category, price, pack size and stock count for each supermarket item | Admin → Catalog |
-| Café and restaurant menus | Dishes, prices, and each choice with its extra cost | Admin → Catalog → Options |
+| Café, bakery and restaurant menus | Dishes, prices, and each choice with its extra cost | Admin → Catalog → Options |
 | Address and contacts | Street address, phone, support email | Admin → Settings |
 | Opening and pickup hours | Hours for each day, notice needed for pickup | Admin → Settings |
 | Product photos | Square, 1000 px or more. Drawings are shown until then | Admin → Catalog → a product → Upload photo |

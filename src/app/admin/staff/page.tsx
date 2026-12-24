@@ -9,7 +9,7 @@ import { cancelInvite, inviteStaff, sendPasswordReset, setStaffRole } from './ac
 
 export const dynamic = 'force-dynamic';
 
-const SECTIONS: SectionEnum[] = ['SUPERMARKET', 'CAFE', 'RESTAURANT'];
+const SECTIONS: SectionEnum[] = ['SUPERMARKET', 'CAFE', 'BAKERY', 'RESTAURANT'];
 
 function SectionTicks({ chosen = [] }: { chosen?: SectionEnum[] }) {
   return (

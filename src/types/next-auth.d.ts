@@ -1,7 +1,7 @@
 import type { DefaultSession } from 'next-auth';
 
 type Role = 'CUSTOMER' | 'STAFF' | 'ADMIN';
-type SectionScope = 'SUPERMARKET' | 'CAFE' | 'RESTAURANT';
+type SectionScope = 'SUPERMARKET' | 'CAFE' | 'BAKERY' | 'RESTAURANT';
 
 declare module 'next-auth' {
   interface User {

@@ -54,7 +54,7 @@ export default async function TermsPage() {
 
       <h2>Food and allergies</h2>
       <p>
-        Our café and restaurant food is prepared in a shared kitchen, so we cannot promise that any dish is free of
+        Our café, bakery and restaurant food is prepared in a shared kitchen, so we cannot promise that any dish is free of
         allergens. If you have an allergy, please <Link href="/contact">contact us</Link> before you order.
       </p>
 

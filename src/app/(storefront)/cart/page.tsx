@@ -8,7 +8,7 @@ export default function CartPage() {
     <div className="container-page py-12">
       <h1 className="text-3xl">Your cart</h1>
       <p className="mt-2 text-sm text-muted">
-        Supermarket, café and restaurant in one order.
+        Supermarket, café, bakery and restaurant in one order.
       </p>
       <div className="mt-8">
         <CartView />

@@ -19,6 +19,7 @@ datasource db {
 enum Section {
   SUPERMARKET
   CAFE
+  BAKERY
   RESTAURANT
 }
 
@@ -552,6 +553,8 @@ model Settings {
   supportEmail String @default("hello@fadiva.example")
   supportPhone String @default("")
   addressText  String @default("")
+  /// Instagram handles, comma-separated, shown on the contact page and footer.
+  instagram    String @default("")
 
   packagingFeeKobo    Int     @default(20000) // ₦200
   deliveryFeeFlatKobo Int     @default(150000) // ₦1,500

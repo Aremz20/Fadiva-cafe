@@ -1,4 +1,4 @@
-/** Sample items for all three sections, shared by the local seed and the test site. */
+/** Sample items for every section, shared by the local seed and the test site. */
 import type { PrismaClient, Prisma, Section } from '@prisma/client';
 import { nairaToKobo } from '../src/lib/money';
 
@@ -16,9 +16,9 @@ export const DEMO_ITEMS: readonly (readonly [Section, string, string])[] = [
   ['CAFE', 'fresh-orange-juice', 'Fresh Orange Juice'],
   ['CAFE', 'watermelon-juice', 'Watermelon Juice'],
   ['CAFE', 'greek-yoghurt-parfait', 'Greek Yoghurt Parfait'],
-  ['CAFE', 'banana-bread-slice', 'Banana Bread (slice)'],
   ['CAFE', 'chicken-pie', 'Chicken Pie'],
   ['CAFE', 'samosa-2pcs', 'Samosa (2 pcs)'],
+  ['BAKERY', 'banana-bread-slice', 'Banana Bread (slice)'],
   ['RESTAURANT', 'yam-with-sauce', 'Yam with Sauce'],
   ['RESTAURANT', 'full-english-breakfast', 'Full English Breakfast'],
   ['RESTAURANT', 'american-breakfast', 'American Breakfast'],
@@ -46,6 +46,41 @@ export async function addDemoPhotos(prisma: PrismaClient): Promise<number> {
     added += count;
   }
   return added;
+}
+
+/**
+ * Gives a test site seeded before the bakery existed its bakery: moves the
+ * sample banana bread out of the café and adds a butter loaf. Matches samples
+ * by address and name together, so a real item is never touched.
+ */
+export async function addDemoBakery(prisma: PrismaClient): Promise<void> {
+  const bread = await prisma.category.upsert({
+    where: { section_slug: { section: 'BAKERY', slug: 'bread' } },
+    update: {},
+    create: { section: 'BAKERY', name: 'Bread', slug: 'bread', sortOrder: 1 },
+  });
+  await prisma.product.updateMany({
+    where: { section: 'CAFE', slug: 'banana-bread-slice', name: 'Banana Bread (slice)' },
+    data: { section: 'BAKERY', categoryId: bread.id },
+  });
+  await prisma.product.upsert({
+    where: { section_slug: { section: 'BAKERY', slug: 'butter-bread' } },
+    update: {},
+    create: {
+      section: 'BAKERY',
+      categoryId: bread.id,
+      name: 'Butter Bread',
+      slug: 'butter-bread',
+      description: 'A soft family loaf.',
+      priceKobo: nairaToKobo(2800),
+      isFeatured: true,
+    },
+  });
+  // The café's own bread category, once nothing is left in it.
+  await prisma.category.updateMany({
+    where: { section: 'CAFE', slug: 'bread', products: { none: {} } },
+    data: { isActive: false },
+  });
 }
 
 export async function seedDemoCatalog(prisma: PrismaClient) {
@@ -81,7 +116,7 @@ export async function seedDemoCatalog(prisma: PrismaClient) {
         name: input.name,
         slug: input.slug,
         description: input.description,
-        imageUrl: demoPhoto(input.slug),
+        imageUrl: DEMO_ITEMS.some(([, slug]) => slug === input.slug) ? demoPhoto(input.slug) : null,
         priceKobo: nairaToKobo(input.naira),
         sku: input.sku,
         unitType: input.unitType,
@@ -219,8 +254,7 @@ export async function seedDemoCatalog(prisma: PrismaClient) {
   const cafeDrinks = await upsertCategory('CAFE', 'Drinks', 'drinks', 1);
   const juice = await upsertCategory('CAFE', 'Fruit Juice', 'fruit-juice', 2);
   const parfait = await upsertCategory('CAFE', 'Parfait', 'parfait', 3);
-  const bread = await upsertCategory('CAFE', 'Bread', 'bread', 4);
-  const snacks = await upsertCategory('CAFE', 'Snacks', 'snacks', 5);
+  const snacks = await upsertCategory('CAFE', 'Snacks', 'snacks', 4);
 
   const tea = await upsertProduct({
     section: 'CAFE',
@@ -264,13 +298,6 @@ export async function seedDemoCatalog(prisma: PrismaClient) {
   });
   await upsertProduct({
     section: 'CAFE',
-    categoryId: bread.id,
-    name: 'Banana Bread (slice)',
-    slug: 'banana-bread-slice',
-    naira: 1500,
-  });
-  await upsertProduct({
-    section: 'CAFE',
     categoryId: snacks.id,
     name: 'Chicken Pie',
     slug: 'chicken-pie',
@@ -283,6 +310,17 @@ export async function seedDemoCatalog(prisma: PrismaClient) {
     slug: 'samosa-2pcs',
     naira: 1000,
   });
+
+  // ---- Bakery ----
+  const bread = await upsertCategory('BAKERY', 'Bread', 'bread', 1);
+  await upsertProduct({
+    section: 'BAKERY',
+    categoryId: bread.id,
+    name: 'Banana Bread (slice)',
+    slug: 'banana-bread-slice',
+    naira: 1500,
+  });
+  await addDemoBakery(prisma);
 
   // ---- Restaurant ----
   const naijaBreakfast = await upsertCategory(

@@ -28,7 +28,7 @@ export async function adjustStock(_prev: ActionState, formData: FormData): Promi
   const result = await prisma.$transaction(async (tx) => {
     // Locked, so a sale landing at the same moment is counted before or after
     // this change and never lost.
-    const [product] = await tx.$queryRaw<{ name: string; section: 'SUPERMARKET' | 'CAFE' | 'RESTAURANT'; stockOnHand: number }[]>`
+    const [product] = await tx.$queryRaw<{ name: string; section: 'SUPERMARKET' | 'CAFE' | 'BAKERY' | 'RESTAURANT'; stockOnHand: number }[]>`
       SELECT "name", "section"::text AS "section", "stockOnHand" FROM "Product" WHERE "id" = ${productId} FOR UPDATE`;
     if (!product || !canManageSection(user, product.section)) return failed('You cannot manage this section.');
 

@@ -83,9 +83,10 @@ export default async function SettingsPage() {
             <Text name="businessName" label="Business name" value={s.businessName} required />
             <Text name="tagline" label="Tagline" value={s.tagline} />
             <Text name="legalName" label="Registered name and RC number" value={s.legalName} hint="Shown in the terms and privacy policy" wide />
-            <Text name="supportPhone" label="Phone number" value={s.supportPhone} />
+            <Text name="supportPhone" label="Phone number" value={s.supportPhone} hint="More than one? Separate them with commas" />
             <Text name="supportEmail" label="Support email" value={s.supportEmail} type="email" required />
             <Text name="addressText" label="Address" value={s.addressText} wide />
+            <Text name="instagram" label="Instagram" value={s.instagram} hint="Your Instagram name, without the @. Separate two with a comma" wide />
             <Text name="openingHoursText" label="Opening hours" value={s.openingHoursText} hint="For example: Monday to Saturday, 8am to 8pm" wide />
             <Text name="orderAlertEmails" label="Email these people about new orders" value={s.orderAlertEmails} hint="Separate addresses with commas" wide />
           </div>

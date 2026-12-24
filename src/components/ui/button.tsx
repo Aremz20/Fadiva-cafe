@@ -2,8 +2,8 @@ import * as React from 'react';
 import { cn } from '@/lib/cn';
 
 const variants = {
-  primary: 'bg-accent text-accent-fg hover:bg-accent/85',
-  outline: 'border border-accent/60 text-accent hover:bg-accent/10',
+  primary: 'bg-brand text-brand-fg hover:bg-brand/80',
+  outline: 'border border-foreground/70 text-foreground hover:bg-foreground hover:text-surface',
   ghost: 'text-foreground/80 hover:bg-surface-3 hover:text-foreground',
   danger: 'bg-danger text-white hover:opacity-90',
 } as const;
@@ -18,7 +18,7 @@ export type ButtonVariant = keyof typeof variants;
 export type ButtonSize = keyof typeof sizes;
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-card font-medium tracking-wide transition-colors disabled:pointer-events-none disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-card font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50';
 
 /** Shared class string so a `next/link` can be styled identically to a Button. */
 export function buttonClass(opts: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {

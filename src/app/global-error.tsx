@@ -14,7 +14,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
             <h1 style={{ fontSize: 24 }}>Fadiva will be right back</h1>
             <p style={{ color: '#a59e92' }}>Something went wrong on our side. Please reload the page in a minute.</p>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" style={{ color: '#c9973a' }}>Reload</a>
+            <a href="/" style={{ color: '#fdd001' }}>Reload</a>
           </div>
         </main>
       </body>

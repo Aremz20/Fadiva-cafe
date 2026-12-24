@@ -77,7 +77,7 @@ export default async function AdminPaymentsPage({
         )}
         <input type="date" name="from" defaultValue={sp.from ?? ''} aria-label="From" className={fieldClass} />
         <input type="date" name="to" defaultValue={sp.to ?? ''} aria-label="To" className={fieldClass} />
-        <button className="h-10 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg">Filter</button>
+        <button className="h-10 rounded-md bg-brand px-4 text-sm font-medium text-brand-fg">Filter</button>
       </form>
 
       <Table>

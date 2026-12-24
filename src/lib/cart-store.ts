@@ -107,7 +107,7 @@ export function cartSubtotalKobo(lines: CartLine[]): number {
 }
 
 export function sectionSubtotals(lines: CartLine[]): Record<SectionSlug, number> {
-  const acc: Record<SectionSlug, number> = { supermarket: 0, cafe: 0, restaurant: 0 };
+  const acc: Record<SectionSlug, number> = { supermarket: 0, cafe: 0, bakery: 0, restaurant: 0 };
   for (const l of lines) acc[l.section] += lineTotalKobo(l);
   return acc;
 }

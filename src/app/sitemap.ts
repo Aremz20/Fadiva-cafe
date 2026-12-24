@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
     .catch(() => []);
   return [
-    ...['', ...SECTION_SLUGS.map((s) => `/${s}`), '/delivery', '/refunds', '/contact', '/privacy', '/terms'].map((p) => ({
+    ...['', '/delight', ...SECTION_SLUGS.map((s) => `/${s}`), '/delivery', '/refunds', '/contact', '/privacy', '/terms'].map((p) => ({
       url: `${origin}${p}`,
     })),
     ...products.map((p) => ({ url: `${origin}/${sectionSlug(p.section)}/${p.slug}`, lastModified: p.updatedAt })),

@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CatalogToolbar } from '@/components/catalog/catalog-toolbar';
 import { ProductCard } from '@/components/catalog/product-card';
-import { isSectionSlug, SECTION_META, type SectionSlug } from '@/lib/sections';
+import { ArmBanner, BulkBread, DelightTabs } from '@/components/site/delight';
+import { isFoodSection, isSectionSlug, SECTION_META, type SectionSlug } from '@/lib/sections';
 import { sellableStock } from '@/server/cart-pricing';
 import { getCategories, getSectionProducts } from '@/server/catalog';
 
@@ -41,22 +41,11 @@ export default async function SectionPage({ params, searchParams }: PageProps) {
 
   return (
     <div className="container-page py-8 sm:py-12">
-      <header className="relative overflow-hidden rounded-card border border-border/60">
-        <Image
-          src={meta.photo}
-          alt=""
-          fill
-          priority
-          sizes="(min-width: 1280px) 1216px, 100vw"
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/90 to-surface/60 sm:via-surface/80 sm:to-surface/10" />
-        <div className="relative max-w-xl px-5 py-10 sm:px-10 sm:py-16">
-          <p className="eyebrow">{meta.tagline}</p>
-          <h1 className="mt-3 text-3xl sm:text-4xl">{meta.label}</h1>
-          <p className="mt-3 text-foreground/80">{meta.description}</p>
-        </div>
-      </header>
+      {isFoodSection(sectionSlug) && <DelightTabs current={sectionSlug} />}
+      <ArmBanner tone={isFoodSection(sectionSlug) ? 'delight' : 'supermarket'} photo={meta.photo}>
+        <h1 className="text-3xl sm:text-5xl">{meta.label}</h1>
+        <p className="mt-3 max-w-md">{meta.description}</p>
+      </ArmBanner>
 
       <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
         <aside className="lg:sticky lg:top-24 lg:self-start">
@@ -97,6 +86,7 @@ export default async function SectionPage({ params, searchParams }: PageProps) {
           )}
         </div>
       </div>
+      {sectionSlug === 'bakery' && <BulkBread className="mt-12" />}
     </div>
   );
 }

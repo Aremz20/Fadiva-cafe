@@ -49,6 +49,7 @@ function sectionSubtotalsJson(breakdown: OrderTotalBreakdown): Prisma.InputJsonV
   const value: Record<Section, number> = {
     SUPERMARKET: breakdown.sectionSubtotalsKobo.supermarket,
     CAFE: breakdown.sectionSubtotalsKobo.cafe,
+    BAKERY: breakdown.sectionSubtotalsKobo.bakery,
     RESTAURANT: breakdown.sectionSubtotalsKobo.restaurant,
   };
   return value as unknown as Prisma.InputJsonValue;

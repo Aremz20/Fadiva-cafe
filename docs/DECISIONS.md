@@ -14,7 +14,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | P6 | **Placeholder credentials/data for now** | Owner had no sandbox keys ready ("placeholders for now"); real Delight Menu prices and supermarket catalog to be supplied later. |
 | P7 | **Hosting: Namecheap (domain) + Vercel (app)**; DB provider open | Namecheap has no managed Postgres → VPS Postgres or Neon. |
 | P8 | **Generated SVG illustrations** instead of photos; animated CSS/SVG café hero instead of video | Owner picked "Generated SVG art"; no licensed photography available. `imageUrl` overrides per product. |
-| P9 | Brand: charcoal + gold `#c9973a`, serif display (Cormorant Garamond, small-caps-style letterspacing) + Inter, gold cart+fork logo; admin on a light theme with the same gold | From the brief. |
+| P9 | *(Superseded by H27)* Brand: charcoal + gold `#c9973a`, serif display (Cormorant Garamond, small-caps-style letterspacing) + Inter, gold cart+fork logo; admin on a light theme with the same gold | From the brief. |
 | P10 | Project folder renamed from `first_ambition_corporate_website` → `Fadiva Website` | Owner didn't want the old name. No code references the old name. |
 | P11 | Build and review **one step at a time** with checkpoints | Owner's process choice ("checkpoint after each step"). |
 
@@ -61,7 +61,7 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H12 | **Rate limits in Postgres.** Replaces A17 | Works across servers with no extra service to pay for |
 | H13 | **Option ids stay the same when a product is edited.** Replaces A14 | Open carts keep working |
 | H14 | **Lagos time everywhere**, through `src/lib/business-time.ts` | Servers run on UTC |
-| H15 | **Dashboard gold is darker** (`rgb(133 93 28)`) than the brand gold | `#c9973a` on white cannot be read comfortably (2.6:1). The shop keeps the brand gold on charcoal |
+| H15 | *(Superseded by H27)* **Dashboard gold is darker** (`rgb(133 93 28)`) than the brand gold | `#c9973a` on white cannot be read comfortably (2.6:1). The shop keeps the brand gold on charcoal |
 | H16 | **Google sign-in removed** | Unused, and it could attach itself to an existing staff account |
 | H17 | **Vercel Schedules, every 15 minutes**, not Cron Jobs | Vercel calls Cron Jobs legacy. Ordinary visits also trigger the work |
 | H18 | **`admin:create` prints a one-time link** | No shared or default password ever exists in production |
@@ -73,6 +73,10 @@ Format: **decision** — *why* — consequences. "Owner" = a decision made by th
 | H24 | **The site connects through the pooled database address** when the host offers one, five connections per instance | On 23 December 2026 the test site hit "too many connections" during ordinary payment testing: the add-on's `DATABASE_URL` is the direct string |
 | H25 | **Moniepoint (Monnify) only; no OPay for now** (owner's developer, 23 December 2026) | One provider is enough at launch. OPay's code stays, and its button and name stay hidden while it has no keys |
 | H26 | **Real photos on the home page, section headers and sample items** (owner's developer, 23 December 2026). Replaces the P8 hero; the SVG illustrations stay for items without a picture | The drawn icons made the shop look empty. They are licensed stock photos, listed in `PHOTO_SOURCES.md`, until Fadiva supplies its own. A real item never gets a stock photo by itself, so customers are not shown a picture of something else |
+| H27 | **White, black and yellow, after the flyers** (board review, 24 December 2026), replacing gold on dark. Yellow (`--brand`) is only ever a background; the supermarket is black and Fadiva's Delight yellow | It is their real identity. Yellow type on white cannot be read, so links are black with a yellow underline |
+| H28 | **Two arms: Fadiva Supermarket and Fadiva's Delight** (café, bakery, restaurant), with a `/delight` page | The board's structure. The Delight is a landing page, not a fifth section, so carts, stock and permissions are unchanged |
+| H29 | **Bakery is a section of its own**, treated as food, so the one packaging fee per order applies as it did when bread was a café item | Its own staff access, reports and page. Staff who had Café do not get Bakery until an administrator ticks it |
+| H30 | **Not built yet from the board's review:** till stock sync, delivery zones, loyalty, reservations, reviews, reorder | Each needs a decision or details from Fadiva first |
 
 
 ## Superseded / reversed decisions

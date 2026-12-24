@@ -74,7 +74,7 @@ export default async function DeliveryPage() {
 
       <h2>Packaging</h2>
       <p>
-        Orders with café or restaurant food have one packaging fee of{' '}
+        Orders with café, bakery or restaurant food have one packaging fee of{' '}
         {formatNaira(s.packagingFeeKobo, { decimals: false })}, however many dishes you order. Supermarket-only orders have
         none.
       </p>

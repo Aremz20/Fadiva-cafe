@@ -62,7 +62,7 @@ export default async function ProductPage({ params }: PageProps) {
         </div>
 
         <div>
-          <p className="eyebrow">{product.category.name}</p>
+          <p className="text-sm text-muted">{product.category.name}</p>
           <h1 className="mt-2 text-3xl sm:text-4xl">{product.name}</h1>
           {product.packSize && <p className="mt-1 text-sm text-muted">{product.packSize}</p>}
 

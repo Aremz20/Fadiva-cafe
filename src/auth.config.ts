@@ -1,7 +1,7 @@
 import type { NextAuthConfig } from 'next-auth';
 
 type Role = 'CUSTOMER' | 'STAFF' | 'ADMIN';
-type SectionScope = 'SUPERMARKET' | 'CAFE' | 'RESTAURANT';
+type SectionScope = 'SUPERMARKET' | 'CAFE' | 'BAKERY' | 'RESTAURANT';
 
 /**
  * Edge-safe auth config: no database, no Node-only crypto. Used by
